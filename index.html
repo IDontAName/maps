@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>War Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0c0b10;--ink2:#14121b;--panel:#1b1825;--panel2:#221e2e;
+  --edge:#352f45;--edge2:#4a4060;
+  --gold:#c9a24b;--gold-dim:#8a7232;--parch:#e8dcc0;--parch-dim:#b6a888;
+  --blood:#9e2b2b;--blood-bright:#c8413f;--pos:#4f9d6b;--pos-bright:#6fcf91;
+  --txt:#e8dcc0;--txt-dim:#9d9482;--txt-faint:#6f6a5e;
+  --rad:4px;--shadow:0 10px 40px rgba(0,0,0,.55);--hypo:#7aa7d9;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:'EB Garamond',Georgia,serif;color:var(--txt);background:#0a0910;overflow:hidden}
+h1,h2,h3,h4{font-family:'Cinzel',serif;letter-spacing:.02em}
+button{font-family:inherit;cursor:pointer;color:inherit;background:none;border:none}
+input,select,textarea{font-family:inherit}
+::selection{background:var(--gold-dim);color:#0a0910}
+
+/* login (same look as the Honor Tracker) */
+#loginScreen{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;
+  background:linear-gradient(rgba(6,4,14,.45),rgba(6,4,14,.7)),url('Banner%20Art%20(Upscaled).jpg') center/cover no-repeat,#0a0910}
+.login-card{width:min(420px,92%);background:linear-gradient(180deg,rgba(27,24,37,.97),rgba(12,11,16,.98));
+  border:1px solid var(--edge2);border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.75),0 0 0 1px rgba(201,162,75,.08);padding:40px 34px 32px}
+.login-logo{text-align:center;margin-bottom:22px}
+.login-logo h1{font-size:1.4rem;color:var(--gold);font-weight:600;line-height:1.2}
+.lfield{margin-bottom:15px}
+.lfield label,.ffield label{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.18em;color:var(--gold-dim);margin-bottom:6px;font-family:'Cinzel',serif}
+.lfield select,.lfield input{width:100%;padding:11px 13px;background:rgba(12,11,16,.9);color:var(--txt);border:1px solid var(--edge);border-radius:var(--rad);font-size:1rem}
+.lfield select:focus,.lfield input:focus{outline:none;border-color:var(--gold-dim)}
+.btn-primary{width:100%;margin-top:6px;padding:13px;background:linear-gradient(180deg,var(--gold),var(--gold-dim));color:#1a1510;
+  font-family:'Cinzel',serif;font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:.8rem;border-radius:var(--rad)}
+.btn-primary:hover{filter:brightness(1.1)}
+.pw-note{font-size:.84rem;color:var(--parch-dim);text-align:center;margin:-8px 0 16px;line-height:1.45}
+.pw-warn{font-size:.8rem;color:var(--gold);text-align:center;margin:10px 0 0;font-style:italic}
+.link-btn{display:block;margin:12px auto 0;font-size:.8rem;color:var(--txt-faint);text-decoration:underline}
+.login-err{color:var(--blood-bright);text-align:center;font-size:.9rem;margin-top:12px;min-height:1.1em}
+
+/* shell */
+#app{display:none;height:100vh;flex-direction:column}
+.topbar{flex:0 0 auto;z-index:20;background:linear-gradient(180deg,rgba(20,18,27,.98),rgba(20,18,27,.92));
+  border-bottom:1px solid var(--edge);padding:0 14px;display:flex;align-items:center;min-height:52px;gap:10px;flex-wrap:wrap}
+.brand h1{font-size:.95rem;color:var(--gold);font-weight:600;white-space:nowrap}
+.topbar-right{display:flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap;padding:7px 0}
+.whoami{font-size:.85rem;color:var(--txt-dim);white-space:nowrap;margin-right:4px}
+.whoami b{color:var(--parch);font-weight:600}
+.badge-dm{display:inline-block;margin-left:5px;font-size:.52rem;letter-spacing:.12em;text-transform:uppercase;background:var(--blood);color:#fff;padding:2px 5px;border-radius:3px;font-family:'Cinzel',serif;vertical-align:middle}
+.topbtn{font-size:.64rem;text-transform:uppercase;letter-spacing:.09em;font-family:'Cinzel',serif;color:var(--txt-dim);border:1px solid var(--edge);padding:6px 11px;border-radius:var(--rad);white-space:nowrap}
+.topbtn:hover{color:var(--parch);border-color:var(--gold-dim)}
+.topbtn.on{color:#1a1510;background:var(--gold);border-color:var(--gold)}
+.topbtn.hypo-on{color:#0b1420;background:var(--hypo);border-color:var(--hypo)}
+select.topbtn{background:var(--ink2);padding:5px 8px}
+.banner{display:none;padding:6px 14px;font-family:'Cinzel',serif;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;align-items:center;gap:10px;flex-wrap:wrap}
+.banner.on{display:flex}
+#hypoBanner{background:rgba(122,167,217,.14);border-bottom:1px solid var(--hypo);color:var(--hypo)}
+#previewBanner{background:rgba(201,162,75,.12);border-bottom:1px solid var(--gold-dim);color:var(--gold)}
+.banner .sp{margin-left:auto;display:flex;gap:6px}
+
+.layout{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;overflow:hidden;background:#06131a;touch-action:none;cursor:grab}
+#stage.panning{cursor:grabbing}
+#stage.tool-place,#stage.tool-measure,#stage.tool-pen,#stage.tool-arrow,#stage.tool-scale{cursor:crosshair}
+#stage.tool-terrain{cursor:cell}
+#world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+#mapImg{display:block;user-select:none;-webkit-user-drag:none;pointer-events:none}
+#terrainCv{position:absolute;left:0;top:0;pointer-events:none;opacity:.5;image-rendering:pixelated;display:none}
+#terrainCv.on{display:block}
+#overlay{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.mk{position:absolute;left:0;top:0;transform:translate(-50%,-50%) scale(var(--inv,1));transform-origin:center}
+.city{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer;z-index:2}
+.city:hover,.city.sel{border-color:var(--gold)!important;box-shadow:0 0 0 3px rgba(201,162,75,.25)}
+.show-cities .city{border-color:var(--sc,#aaa);background:rgba(0,0,0,.12)}
+.city.hid{border-style:dashed!important}
+.city.drop{border-color:#fff!important;box-shadow:0 0 0 5px rgba(255,255,255,.35)}
+.city .cap{position:absolute;top:-11px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--gold);text-shadow:0 0 3px #000;display:none}
+.show-cities .city .cap{display:block}
+.troop{z-index:5;display:flex;flex-direction:column;align-items:center;cursor:pointer;touch-action:none}
+.troop .tk{width:30px;height:30px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;background:var(--tc,#888);border:2px solid #120f18;box-shadow:0 0 0 1px rgba(255,255,255,.45),0 3px 8px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font-family:'Cinzel',serif;font-weight:700;font-size:11px;color:#fff;text-shadow:0 1px 2px #000}
+.troop .tl{margin-top:2px;font-family:'Cinzel',serif;font-size:10px;line-height:1.1;color:#fff;background:rgba(10,9,16,.78);padding:1px 5px;border-radius:3px;white-space:nowrap;border:1px solid rgba(255,255,255,.12)}
+.troop.sel .tk{box-shadow:0 0 0 3px var(--gold),0 3px 8px rgba(0,0,0,.6)}
+.troop.hid{opacity:.6}
+.troop.dragging{z-index:9;opacity:.9}
+.troop.ghost{opacity:.35;pointer-events:none}
+
+/* floating tool bar */
+.tools{position:absolute;left:10px;top:10px;z-index:10;display:flex;flex-direction:column;gap:5px;background:rgba(20,18,27,.92);border:1px solid var(--edge);border-radius:6px;padding:6px;max-height:calc(100% - 20px);overflow:auto}
+.tool{width:118px;text-align:left;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;font-family:'Cinzel',serif;color:var(--txt-dim);border:1px solid var(--edge);padding:6px 8px;border-radius:var(--rad);background:var(--ink)}
+.tool:hover{color:var(--parch);border-color:var(--gold-dim)}
+.tool.on{color:#1a1510;background:var(--gold);border-color:var(--gold)}
+.tools .sep{height:1px;background:var(--edge);margin:3px 0}
+.tools .lbl{font-size:.55rem;color:var(--gold-dim);font-family:'Cinzel',serif;letter-spacing:.12em;text-transform:uppercase;padding:2px 2px 0}
+.tools select,.tools input[type=search]{width:118px;padding:5px 6px;background:var(--ink);border:1px solid var(--edge);border-radius:var(--rad);color:var(--txt);font-size:.82rem}
+.tools input[type=range]{width:118px}
+.zoombox{position:absolute;right:10px;bottom:10px;z-index:10;display:flex;flex-direction:column;gap:4px}
+.zoombox button{width:32px;height:32px;border-radius:var(--rad);background:rgba(20,18,27,.92);border:1px solid var(--edge);font-size:1.1rem;color:var(--parch)}
+.hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:11;background:rgba(20,18,27,.95);border:1px solid var(--gold-dim);color:var(--parch);padding:6px 12px;border-radius:var(--rad);font-size:.9rem;display:none;max-width:80%;text-align:center}
+.hint.on{display:block}
+#dragTip{position:fixed;z-index:70;pointer-events:none;background:rgba(20,18,27,.96);border:1px solid var(--gold-dim);color:var(--parch);padding:5px 9px;border-radius:var(--rad);font-size:.82rem;line-height:1.35;display:none;white-space:nowrap;box-shadow:var(--shadow)}
+#dragTip b{color:var(--gold);font-family:'Cinzel',serif;font-size:.75rem}
+#hoverTip{position:fixed;z-index:69;pointer-events:none;background:var(--panel2);border:1px solid var(--edge2);color:var(--parch);padding:5px 9px;border-radius:var(--rad);font-size:.84rem;display:none;white-space:nowrap}
+.dropmenu{position:fixed;z-index:72;background:var(--panel);border:1px solid var(--gold-dim);border-radius:6px;box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column;gap:4px;min-width:230px}
+.dropmenu .dh{font-family:'Cinzel',serif;font-size:.66rem;color:var(--gold);letter-spacing:.08em;text-transform:uppercase;padding:2px 4px 4px}
+.dropmenu button{text-align:left;padding:7px 9px;border:1px solid var(--edge);border-radius:var(--rad);background:var(--ink);font-size:.92rem}
+.dropmenu button:hover{border-color:var(--gold-dim);color:var(--gold)}
+
+/* side panel */
+aside.side{width:0;flex:0 0 auto;overflow:hidden;transition:width .25s cubic-bezier(.3,.8,.3,1);border-left:1px solid transparent;z-index:16;background:linear-gradient(180deg,var(--ink2),var(--ink))}
+aside.side.open{width:390px;border-left-color:var(--edge)}
+.side-inner{width:390px;height:100%;overflow-y:auto;padding:20px 18px 60px;position:relative}
+.side-close{position:absolute;top:10px;right:12px;width:29px;height:29px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.25rem;color:var(--txt-dim);background:var(--ink2);border:1px solid var(--edge2)}
+.side-close:hover{color:var(--parch);border-color:var(--gold-dim)}
+.side-name{font-family:'Cinzel',serif;font-size:1.3rem;color:var(--parch);font-weight:700;text-align:center;line-height:1.15;padding:0 28px}
+input.side-name{width:100%;background:transparent;border:1px dashed transparent;border-radius:var(--rad)}
+input.side-name:hover,input.side-name:focus{border-color:var(--edge2);outline:none}
+.side-sub{text-align:center;color:var(--gold-dim);font-style:italic;margin-top:4px;font-size:.92rem;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;align-items:center}
+.tag{display:inline-block;font-family:'Cinzel',serif;font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;padding:2px 7px;border-radius:3px;border:1px solid var(--gold-dim);color:var(--gold);font-style:normal}
+.tag.side-tag{border-color:var(--sc);color:#fff;background:color-mix(in srgb,var(--sc) 45%,transparent)}
+.tag.dim{border-color:var(--edge2);color:var(--txt-faint)}
+.side-sep{height:1px;background:linear-gradient(90deg,transparent,var(--edge2),transparent);margin:14px 0}
+.sec-h{font-family:'Cinzel',serif;font-size:.62rem;text-transform:uppercase;letter-spacing:.14em;color:var(--gold-dim);margin:14px 0 6px;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.srow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:5px 0;border-bottom:1px dotted var(--edge);font-size:.95rem}
+.srow .k{color:var(--parch-dim)}
+.srow .v{color:var(--parch);font-family:'Cinzel',serif;font-weight:600;text-align:right}
+.srow .v.unknown{color:var(--txt-faint);font-style:italic;font-family:'EB Garamond',serif;font-weight:400}
+.srow.hidrow .k::after{content:" (hidden)";color:var(--blood-bright);font-size:.75rem;font-style:italic}
+.erow{display:grid;grid-template-columns:1fr 92px 26px;gap:5px;align-items:center;padding:5px 0;border-bottom:1px dotted var(--edge)}
+.erow .lab{width:100%;padding:4px 6px;background:transparent;border:1px solid transparent;border-radius:var(--rad);color:var(--parch);font-size:.93rem}
+.erow .lab:hover,.erow .lab:focus{border-color:var(--edge2);outline:none;background:var(--ink)}
+.erow .val{width:100%;padding:4px 6px;background:var(--ink);border:1px solid var(--edge);border-radius:var(--rad);color:var(--parch);font-size:.93rem;text-align:right;font-family:'Cinzel',serif}
+.erow .val::placeholder{color:var(--txt-faint);font-style:italic;font-family:'EB Garamond',serif}
+.erow .meta{grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:.74rem;color:var(--txt-faint)}
+.erow .meta select{padding:1px 4px;background:var(--ink);border:1px solid var(--edge);border-radius:3px;color:var(--txt-dim);font-size:.74rem}
+.erow .meta label{display:flex;gap:3px;align-items:center;cursor:pointer}
+.erow .meta .unk{margin-left:auto}
+.xbtn{width:24px;height:24px;border-radius:50%;border:1px solid var(--edge2);color:var(--txt-faint);font-size:.9rem;line-height:1}
+.xbtn:hover{color:var(--blood-bright);border-color:var(--blood)}
+.cp-box{margin-top:12px;padding:11px 12px;border:1px solid var(--gold-dim);border-left:3px solid var(--gold);border-radius:var(--rad);background:rgba(201,162,75,.06)}
+.cp-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.cp-h .t{font-family:'Cinzel',serif;font-size:.62rem;text-transform:uppercase;letter-spacing:.13em;color:var(--gold)}
+.cp-h .n{font-family:'Cinzel',serif;font-size:1.25rem;color:var(--parch);font-weight:700}
+.cp-line{display:flex;justify-content:space-between;gap:8px;font-size:.86rem;color:var(--txt-dim);padding:2px 0}
+.cp-line span:last-child{color:var(--parch);font-family:'Cinzel',serif;font-size:.8rem}
+.cp-warn{margin-top:7px;padding:5px 8px;border-left:2px solid var(--blood);background:rgba(158,43,43,.1);font-size:.82rem;color:#e0a3a0;font-style:italic;line-height:1.4}
+.cp-note{margin-top:6px;font-size:.8rem;color:var(--txt-faint);font-style:italic;line-height:1.4}
+.pubnote{margin-top:10px;padding:9px 11px;border:1px solid var(--edge2);border-radius:var(--rad);background:rgba(0,0,0,.15);white-space:pre-wrap;font-size:.92rem;line-height:1.5}
+textarea.notes{width:100%;min-height:80px;resize:vertical;background:var(--ink);border:1px solid var(--edge);border-radius:var(--rad);color:var(--txt);padding:8px 10px;font-size:.95rem;line-height:1.5}
+textarea.notes:focus{outline:none;border-color:var(--gold-dim)}
+textarea.notes.dm{border-color:rgba(158,43,43,.5)}
+.actions{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.mini-btn{font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;font-family:'Cinzel',serif;color:var(--txt-dim);border:1px solid var(--edge2);padding:5px 10px;border-radius:var(--rad);background:var(--ink)}
+.mini-btn:hover{color:var(--parch);border-color:var(--gold-dim)}
+.mini-btn.go{color:#1a1510;background:var(--gold);border-color:var(--gold)}
+.mini-btn.danger{color:var(--blood-bright);border-color:var(--blood)}
+.mini-btn.danger:hover{background:var(--blood);color:#fff}
+.mini-btn:disabled{opacity:.45;cursor:default}
+.inline-sel{padding:3px 6px;background:var(--ink);border:1px solid var(--edge);border-radius:var(--rad);color:var(--txt);font-size:.88rem}
+.travel{font-size:.86rem;color:var(--txt-dim);line-height:1.5}
+.travel b{color:var(--parch);font-weight:600}
+.more{margin-top:14px;border-top:1px dotted var(--edge);padding-top:8px}
+.more summary{cursor:pointer;font-family:'Cinzel',serif;font-size:.6rem;letter-spacing:.13em;text-transform:uppercase;color:var(--txt-faint)}
+.more .check{margin-top:8px}
+.check{display:flex;align-items:center;gap:8px;font-size:.92rem;color:var(--parch-dim);cursor:pointer}
+
+/* modal */
+.modal-bg{position:fixed;inset:0;z-index:60;background:rgba(6,4,14,.72);display:none;align-items:flex-start;justify-content:center;padding:6vh 16px;overflow-y:auto}
+.modal-bg.open{display:flex}
+.modal{width:min(560px,100%);background:linear-gradient(180deg,var(--panel),var(--ink2));border:1px solid var(--edge2);border-radius:8px;box-shadow:var(--shadow);padding:22px 22px 18px}
+.modal.wide{width:min(860px,100%)}
+.modal h3{color:var(--gold);font-size:1.05rem;margin-bottom:14px}
+.modal p.sub{color:var(--txt-dim);font-size:.9rem;margin:-6px 0 12px;line-height:1.45}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+.ffield.full{grid-column:1/-1}
+.ffield label{margin-bottom:4px;font-size:.6rem}
+.ffield input,.ffield select,.ffield textarea,.inp{width:100%;padding:7px 9px;background:var(--ink);border:1px solid var(--edge);border-radius:var(--rad);color:var(--txt);font-size:.95rem}
+.ffield input:focus,.inp:focus{outline:none;border-color:var(--gold-dim)}
+.modal-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;align-items:center}
+.modal-foot .err{margin-right:auto;color:var(--blood-bright);font-size:.85rem}
+.lrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px dotted var(--edge)}
+.xfer-row{display:grid;grid-template-columns:1fr 70px 90px;gap:8px;align-items:center;padding:5px 0;border-bottom:1px dotted var(--edge);font-size:.93rem}
+.xfer-row .have{color:var(--txt-faint);font-size:.82rem;text-align:right}
+.xfer-row input{width:100%;padding:4px 6px;background:var(--ink);border:1px solid var(--edge);border-radius:var(--rad);color:var(--parch);text-align:right;font-family:'Cinzel',serif}
+.side-card{border:1px solid var(--edge);border-left:4px solid var(--sc);border-radius:var(--rad);padding:10px 12px;margin-bottom:10px;background:var(--ink)}
+.side-card h4{display:flex;justify-content:space-between;gap:8px;color:var(--parch);font-size:.95rem}
+.side-card h4 span{font-family:'Cinzel',serif;color:var(--gold)}
+.side-card .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 14px;margin-top:6px;font-size:.86rem;color:var(--txt-dim)}
+.side-card .grid b{color:var(--parch);font-weight:600}
+.side-card .list{margin-top:8px;font-size:.86rem}
+.side-card .list button{display:flex;justify-content:space-between;width:100%;padding:3px 4px;border-radius:3px;text-align:left}
+.side-card .list button:hover{background:rgba(201,162,75,.08);color:var(--gold)}
+.tpl-row{display:grid;grid-template-columns:1fr 140px 26px;gap:6px;margin-top:5px}
+.log-list{max-height:55vh;overflow:auto;font-size:.9rem}
+.log-list div{padding:4px 0;border-bottom:1px dotted var(--edge);color:var(--parch-dim)}
+.log-list time{color:var(--txt-faint);font-size:.78rem;margin-right:8px}
+.rules-grid{display:grid;grid-template-columns:1fr 120px;gap:6px 12px;align-items:center;font-size:.93rem}
+.rules-grid .h{grid-column:1/-1;font-family:'Cinzel',serif;font-size:.62rem;letter-spacing:.13em;text-transform:uppercase;color:var(--gold-dim);margin-top:10px}
+.rules-grid input,.rules-grid select{padding:5px 7px;background:var(--ink);border:1px solid var(--edge);border-radius:var(--rad);color:var(--parch);width:100%}
+
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:var(--panel2);border:1px solid var(--gold-dim);color:var(--parch);padding:9px 16px;border-radius:var(--rad);font-size:.9rem;z-index:80;transition:.25s;max-width:90vw}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.spinner{width:22px;height:22px;border:2px solid var(--edge2);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite;margin:16px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty-map{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--txt-faint);font-style:italic;text-align:center;padding:20px}
+
+@media (max-width:760px){
+  aside.side{position:fixed;top:0;right:0;height:100vh;z-index:40}
+  aside.side.open{width:100%}
+  .side-inner{width:100%}
+  .fgrid{grid-template-columns:1fr}
+  .tools{flex-direction:row;flex-wrap:wrap;right:10px;max-height:none}
+  .tool{width:auto}
+}
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <div class="login-logo"><h1>War Map</h1></div>
+    <div class="lfield"><label for="lChar">Name</label><select id="lChar"><option value="">Loading…</option></select></div>
+    <div class="lfield"><label for="lPass">Password</label><input id="lPass" type="password" autocomplete="current-password"></div>
+    <button class="btn-primary" type="submit" id="lBtn">Enter</button>
+    <div class="login-err" id="lErr"></div>
+  </form>
+  <form class="login-card" id="pwForm" style="display:none" autocomplete="off">
+    <div class="login-logo"><h1>Choose a new password</h1></div>
+    <p class="pw-note">First login: replace your start code with a password of your own.</p>
+    <div class="lfield"><label for="pwNew">New password</label><input id="pwNew" type="password" autocomplete="new-password" minlength="4" maxlength="64"></div>
+    <div class="lfield"><label for="pwNew2">Type it again</label><input id="pwNew2" type="password" autocomplete="new-password" maxlength="64"></div>
+    <button class="btn-primary" type="submit" id="pwBtn">Save password</button>
+    <p class="pw-warn">The DM can see this password, so don't reuse one from another site.</p>
+    <div class="login-err" id="pwErr"></div>
+    <button class="link-btn" type="button" id="pwLogout">Log out instead</button>
+  </form>
+</div>
+
+<div id="app">
+  <header class="topbar">
+    <div class="brand"><h1>War Map</h1></div>
+    <select class="topbtn" id="mapSel" aria-label="Map"></select>
+    <div class="topbar-right">
+      <span class="whoami" id="whoami"></span>
+      <button class="topbtn" id="btnForces" title="Combat power and holdings by side">Forces</button>
+      <button class="topbtn" id="btnHypo" title="Plan moves without changing the real map">Hypothetical</button>
+      <span id="dmTools" style="display:none;gap:6px;flex-wrap:wrap;align-items:center">
+        <button class="topbtn" id="btnPreview" title="See the map exactly as players do">Player view</button>
+        <button class="topbtn" id="btnSides" title="Add, rename and recolor sides, and set their default city info">Sides</button>
+        <button class="topbtn" id="btnMaps" title="Upload and manage maps">Maps</button>
+        <button class="topbtn" id="btnRules" title="Combat power and movement numbers">Rules</button>
+        <button class="topbtn" id="btnLog" title="Every change made on this map">Log</button>
+        <button class="topbtn" id="btnExport" title="Download a JSON backup">Export</button>
+      </span>
+      <button class="topbtn" id="btnPassword">Password</button>
+      <button class="topbtn" id="btnLogout">Log out</button>
+    </div>
+  </header>
+  <div class="banner" id="hypoBanner"><span>Hypothetical mode: nothing you do here changes the real map</span>
+    <span class="sp"><button class="mini-btn" id="hypoReset">Reset to real</button><button class="mini-btn go" id="hypoApply" style="display:none">Apply moves to real map</button><button class="mini-btn" id="hypoExit">Exit</button></span></div>
+  <div class="banner" id="previewBanner"><span>Viewing as a player (read-only)</span><span class="sp"><button class="mini-btn" id="previewExit">Exit player view</button></span></div>
+  <div class="layout">
+    <div id="stage">
+      <div id="world">
+        <img id="mapImg" alt="">
+        <canvas id="terrainCv"></canvas>
+        <svg id="overlay"></svg>
+        <div id="markers"></div>
+      </div>
+      <div class="tools" id="tools"></div>
+      <div class="zoombox"><button id="zIn" title="Zoom in">+</button><button id="zOut" title="Zoom out">−</button><button id="zFit" title="Fit map">⤢</button></div>
+      <div class="hint" id="hint"></div>
+      <div class="empty-map" id="emptyMap" style="display:none"></div>
+    </div>
+    <aside class="side" id="side"><div class="side-inner" id="sideInner"></div></aside>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalBg"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+<div id="dragTip"></div>
+<div id="hoverTip"></div>
+
+<script>
+/* ============================================================
+   Config
+   Sign-in goes through the Honor Tracker's function (same accounts, same passwords, same session token).
+   Map data goes through warmap-api.
+   ============================================================ */
+const AUTH_API="https://adqnhmmgrrptiljuvnwv.supabase.co/functions/v1/rep-api-g2";
+const API="https://adqnhmmgrrptiljuvnwv.supabase.co/functions/v1/warmap-api";
+const STORAGE_URL="https://adqnhmmgrrptiljuvnwv.supabase.co/storage/v1";
+const PUB="sb_publishable_NaXgpmsqeHWBQale9Y1pDg_eQkDudOO";
+const TOKEN_KEY="g2_honor_token";   // shared with the Honor Tracker on the same site
+const TERRAIN_COLS=256;
+
+const KINDS=[
+  ["riders","Riders (all, incl. signets)"],["extraordinary","Extraordinary signets"],["golden","Golden signets"],
+  ["fliers","Fliers (all, incl. Majors)"],["infantry","Infantry"],["majors","Majors"],
+  ["stormwardens","Stormwardens"],["empress","Empress card bonus"],
+  ["ration_prod","Ration production / day"],["ration_store","Ration storage"],["other","Other (text)"]];
+const KIND_LABEL=Object.fromEntries(KINDS);
+const UNIT_KINDS=["riders","extraordinary","golden","fliers","infantry","majors"];
+const MOVABLE_KINDS=["riders","extraordinary","golden","fliers","infantry","majors","stormwardens","ration_store"];
+
+// Defaults; the DM can change every number under Rules. Blank speed = not set yet.
+const RULE_DEFAULTS={
+  rider:250, extraordinary:1000, golden:5000, flier:50, infantry:1, major:9000,
+  storm_mult:1.1, storm_stack:false, empress_mult:3, empress_stack:false,
+  mountain_mult:5, base_speed:3, ground_speed:5
+};
+// Forces are one type only (no mixed forces). Speed stat 1-5 applies to air forces; the map scale is for speed 3.
+const FORCE_TYPES={
+  dragon:{label:"Dragon riders",icon:"🐉",air:true,kinds:["riders","extraordinary","golden","stormwardens","ration_store","other"]},
+  flier:{label:"Gryphon fliers",icon:"🦅",air:true,kinds:["fliers","majors","ration_store","other"]},
+  ground:{label:"Ground (infantry)",icon:"⚔",air:false,kinds:["infantry","ration_store","other"]},
+};
+const ftype=t=>FORCE_TYPES[t&&t.force_type]||FORCE_TYPES.ground;
+const typeForKind=k=>["riders","extraordinary","golden","stormwardens"].includes(k)?"dragon":["fliers","majors"].includes(k)?"flier":k==="infantry"?"ground":null;
+let RULES={...RULE_DEFAULTS};
+
+const $=id=>document.getElementById(id);
+const esc=s=>(s==null?"":String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const fmt=n=>Math.round(n).toLocaleString();
+function fmtK(n){n=Math.round(n);if(n>=1e6)return(n/1e6).toFixed(n>=1e7?0:1).replace(/\.0$/,"")+"M";if(n>=1e3)return(n/1e3).toFixed(n>=1e4?0:1).replace(/\.0$/,"")+"k";return String(n);}
+function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}}
+function toast(msg,ms=2600){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),ms);}
+const uid=()=>"tmp_"+Math.random().toString(36).slice(2,10);
+const rid=()=>Math.random().toString(36).slice(2,10);
+
+let TOKEN=null,ME=null;
+async function call(url,action,body={}){
+  const h={"Content-Type":"application/json","apikey":PUB,"Authorization":"Bearer "+PUB};
+  if(TOKEN)h["x-session-token"]=TOKEN;
+  const res=await fetch(url,{method:"POST",headers:h,body:JSON.stringify({action,...body})});
+  let d={};try{d=await res.json();}catch(e){}
+  if(res.status===401&&action!=="login"){logoutLocal();throw new Error("Session expired — please log in again");}
+  if(res.status===403&&d.must_change_password){showForcedPwChange();throw new Error("Password change required");}
+  if(!res.ok)throw new Error(d.error||("HTTP "+res.status));
+  return d;
+}
+const auth=(a,b)=>call(AUTH_API,a,b);
+const api=(a,b)=>call(API,a,b);
+
+/* ============================================================
+   Login (identical flow to the Honor Tracker)
+   ============================================================ */
+async function loadCharacters(){
+  try{
+    const r=await auth("list_characters");
+    const list=(r.characters||[]).slice().sort((a,b)=>(b.is_dm-a.is_dm)||a.character_name.localeCompare(b.character_name));
+    $("lChar").innerHTML='<option value="">Choose…</option>'+list.map(c=>`<option value="${esc(c.character_name)}">${esc(c.character_name)}</option>`).join("");
+    const last=lsGet("g2_last_char");if(last)$("lChar").value=last;
+  }catch(e){$("lErr").textContent="Can't reach the server: "+e.message;}
+}
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const name=$("lChar").value,pw=$("lPass").value;
+  if(!name){$("lErr").textContent="Choose your name";return;}
+  $("lBtn").disabled=true;$("lErr").textContent="";
+  try{
+    const r=await auth("login",{character_name:name,password:pw});
+    TOKEN=r.token;lsSet(TOKEN_KEY,TOKEN);lsSet("g2_last_char",name);
+    ME={character_name:r.character_name,is_dm:r.is_dm,must_change_password:!!r.must_change_password};
+    $("lPass").value="";
+    if(ME.must_change_password)showForcedPwChange();else enterApp();
+  }catch(err){$("lErr").textContent=err.message;}
+  $("lBtn").disabled=false;
+});
+function showForcedPwChange(){
+  $("app").style.display="none";$("loginScreen").style.display="flex";
+  $("loginForm").style.display="none";$("pwForm").style.display="";$("pwErr").textContent="";
+}
+$("pwForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const a=$("pwNew").value,b=$("pwNew2").value;
+  if(a.length<4){$("pwErr").textContent="At least 4 characters";return;}
+  if(a!==b){$("pwErr").textContent="The two passwords don't match";return;}
+  $("pwBtn").disabled=true;
+  try{await auth("change_password",{new_password:a});$("pwNew").value=$("pwNew2").value="";
+    if(ME)ME.must_change_password=false;$("pwForm").style.display="none";$("loginForm").style.display="";
+    if(!ME){const r=await auth("me");ME=r;}enterApp();}
+  catch(err){$("pwErr").textContent=err.message;}
+  $("pwBtn").disabled=false;
+});
+$("pwLogout").onclick=()=>{try{auth("logout");}catch(e){}logoutLocal();};
+function logoutLocal(){
+  TOKEN=null;ME=null;lsSet(TOKEN_KEY,null);stopPolling();
+  S=emptyState();H=null;PREVIEW=false;closeSide();
+  $("app").style.display="none";$("loginScreen").style.display="flex";
+  $("pwForm").style.display="none";$("loginForm").style.display="";
+  loadCharacters();
+}
+$("btnLogout").onclick=async()=>{try{await auth("logout");}catch(e){}logoutLocal();};
+$("btnPassword").onclick=()=>{
+  openModal(`<h3>Change password</h3>
+    <div class="ffield"><label>New password</label><input id="cpA" type="password" maxlength="64"></div>
+    <div class="ffield" style="margin-top:10px"><label>Type it again</label><input id="cpB" type="password" maxlength="64"></div>
+    <p class="cp-note">This also changes your Honor Tracker password: both sites share one sign-in.</p>
+    <div class="modal-foot"><span class="err" id="cpErr"></span><button class="mini-btn" onclick="closeModal()">Cancel</button><button class="mini-btn go" id="cpGo">Save</button></div>`);
+  $("cpGo").onclick=async()=>{
+    const a=$("cpA").value;if(a.length<4)return $("cpErr").textContent="At least 4 characters";
+    if(a!==$("cpB").value)return $("cpErr").textContent="The two passwords don't match";
+    try{await auth("change_password",{new_password:a});closeModal();toast("Password changed");}catch(e){$("cpErr").textContent=e.message;}
+  };
+};
+
+async function enterApp(){
+  $("loginScreen").style.display="none";$("app").style.display="flex";
+  $("whoami").innerHTML=`<b>${esc(ME.character_name)}</b>${ME.is_dm?'<span class="badge-dm">DM</span>':''}`;
+  $("dmTools").style.display=ME.is_dm?"inline-flex":"none";
+  await loadState(lsGet("wm_last_map"));
+  startPolling();
+}
+async function boot(){
+  TOKEN=lsGet(TOKEN_KEY);
+  if(TOKEN){
+    try{ME=await auth("me");if(ME.must_change_password)showForcedPwChange();else enterApp();return;}
+    catch(e){if(TOKEN){$("lErr").textContent="Can't reach the server right now. Check your connection and reload.";TOKEN=null;}}
+  }
+  $("loginScreen").style.display="flex";loadCharacters();
+}
+
+/* ============================================================
+   State
+   S = real map from the server. H = hypothetical copy (local only).
+   V() is whichever one is on screen.
+   ============================================================ */
+function emptyState(){return{maps:[],map:null,sides:[],cities:[],troops:[],log:[],rev:-1,rules:{}};}
+let S=emptyState(),H=null,PREVIEW=false,SEL=null,loadSeq=0,saving=0;
+const V=()=>H||S;
+const isDM=()=>ME&&ME.is_dm&&!PREVIEW;
+const canEdit=()=>!!H||isDM();
+const sideById=id=>S.sides.find(s=>s.id===id);
+const sideColor=id=>(sideById(id)||{}).color||"#8a8a8a";
+const sideName=id=>(sideById(id)||{}).name||"Unaligned";
+
+async function loadState(mapId){
+  const seq=++loadSeq;
+  try{
+    const r=PREVIEW?await api("preview_state",{map_id:mapId||S.map?.id}):await api("state",{map_id:mapId||S.map?.id});
+    if(seq!==loadSeq)return;
+    const mapChanged=!S.map||!r.map||S.map.id!==r.map.id||S.map.image_path!==r.map.image_path;
+    S={...emptyState(),...r};
+    RULES={...RULE_DEFAULTS,...(r.rules||{})};
+    if(r.map)lsSet("wm_last_map",r.map.id);
+    if(H&&mapChanged)exitHypo(true);
+    renderMapSelect();
+    if(mapChanged)loadImage();else{decodeTerrain();renderAll();}
+    if(SEL)openSide(SEL.type,SEL.id,true);
+  }catch(e){if(seq===loadSeq)toast(e.message,4000);}
+}
+let pollTimer=null;
+function startPolling(){stopPolling();pollTimer=setInterval(async()=>{
+  if(!TOKEN||document.hidden||saving||DRAG)return;
+  try{const r=await api("rev");if(r.rev!==S.rev)loadState();}catch(e){}
+},8000);}
+function stopPolling(){if(pollTimer)clearInterval(pollTimer);pollTimer=null;}
+
+// Save a set of changes. In hypothetical mode nothing leaves the browser.
+async function commit({cities=[],troops=[],delete_cities=[],delete_troops=[],log=[]}={}){
+  if(H){saveHypoLocal();renderAll();return true;}
+  if(!isDM())return false;
+  saving++;
+  try{
+    const r=await api("commit",{map_id:S.map.id,cities:cities.map(c=>({...c,map_id:S.map.id})),troops:troops.map(t=>({...t,map_id:S.map.id})),delete_cities,delete_troops,log});
+    // swap temporary ids for real ones
+    for(const [tmp,real] of Object.entries(r.ids||{})){
+      const c=S.cities.find(x=>x.id===tmp);if(c)c.id=real;
+      const t=S.troops.find(x=>x.id===tmp);if(t)t.id=real;
+      if(SEL&&SEL.id===tmp)SEL.id=real;
+    }
+    saving--;await loadState();return true;
+  }catch(e){saving--;toast("Not saved: "+e.message,4500);await loadState();return false;}
+}
+
+/* ============================================================
+   Combat power
+   ============================================================ */
+function sumKind(stats,kind){
+  const rows=(stats||[]).filter(r=>r.kind===kind);
+  if(!rows.length)return{present:false,known:0,unknown:[]};
+  let known=0;const unknown=[];
+  rows.forEach(r=>{if(r.value==null||r.value==="")unknown.push(r.label);else known+=Number(r.value)||0;});
+  return{present:true,known,unknown};
+}
+function combat(stats){
+  const k=Object.fromEntries(KINDS.map(([x])=>[x,sumKind(stats,x)]));
+  const lines=[],unknown=[],warn=[],notes=[];
+  let total=0;
+  const R=k.riders,E=k.extraordinary,G=k.golden;
+  if(R.present||E.present||G.present){
+    if(R.unknown.length){
+      unknown.push(...R.unknown);
+      if(E.known){lines.push([`${fmt(E.known)} extraordinary-signet riders × ${fmt(RULES.extraordinary)}`,E.known*RULES.extraordinary]);total+=E.known*RULES.extraordinary;}
+      if(G.known){lines.push([`${fmt(G.known)} golden-signet riders × ${fmt(RULES.golden)}`,G.known*RULES.golden]);total+=G.known*RULES.golden;}
+    }else{
+      let e=E.known,g=G.known,r=R.known;
+      if(r<e+g&&R.present){warn.push(`More signet riders (${fmt(e+g)}) than total riders (${fmt(r)}). Signet riders are counted inside the rider total.`);}
+      if(!R.present)r=e+g;
+      const std=Math.max(0,r-e-g);
+      if(std||R.present)lines.push([`${fmt(std)} standard/rare riders × ${fmt(RULES.rider)}`,std*RULES.rider]);
+      if(e)lines.push([`${fmt(e)} extraordinary-signet riders × ${fmt(RULES.extraordinary)}`,e*RULES.extraordinary]);
+      if(g)lines.push([`${fmt(g)} golden-signet riders × ${fmt(RULES.golden)}`,g*RULES.golden]);
+      total+=std*RULES.rider+e*RULES.extraordinary+g*RULES.golden;
+      if(E.unknown.length||G.unknown.length)notes.push(`Riders whose signet tier is Unknown (${[...E.unknown,...G.unknown].join(", ")}) are counted at the standard rate.`);
+    }
+  }
+  // Majors are counted inside the flier total, the same way signet riders are inside the rider total.
+  const Fl=k.fliers,M=k.majors;
+  if(Fl.present||M.present){
+    if(Fl.unknown.length){
+      unknown.push(...Fl.unknown);
+      if(M.known){lines.push([`${fmt(M.known)} Majors × ${fmt(RULES.major)}`,M.known*RULES.major]);total+=M.known*RULES.major;}
+    }else{
+      let f=Fl.present?Fl.known:M.known,m=M.known;
+      if(Fl.present&&f<m)warn.push(`More Majors (${fmt(m)}) than total fliers (${fmt(f)}). Majors are counted inside the flier total.`);
+      const std=Math.max(0,f-m);
+      if(std||Fl.present)lines.push([`${fmt(std)} fliers × ${fmt(RULES.flier)}`,std*RULES.flier]);
+      if(m)lines.push([`${fmt(m)} Majors × ${fmt(RULES.major)}`,m*RULES.major]);
+      total+=std*RULES.flier+m*RULES.major;
+      if(M.unknown.length)notes.push(`Fliers whose Major status is Unknown (${M.unknown.join(", ")}) are counted as ordinary fliers.`);
+    }
+  }
+  const simple=[["infantry","infantry",RULES.infantry]];
+  simple.forEach(([kind,word,rate])=>{
+    const x=k[kind];if(!x.present)return;
+    if(x.unknown.length)unknown.push(...x.unknown);
+    if(x.known||!x.unknown.length){lines.push([`${fmt(x.known)} ${word} × ${fmt(rate)}`,x.known*rate]);total+=x.known*rate;}
+  });
+  const base=total;
+  const st=k.stormwardens;let mult=1;
+  if(st.present){
+    if(st.unknown.length)unknown.push(...st.unknown);
+    if(st.known>0){mult=RULES.storm_stack?Math.pow(RULES.storm_mult,st.known):RULES.storm_mult;
+      lines.push([`Weather control (${fmt(st.known)} Stormwarden${st.known===1?"":"s"}) × ${+mult.toFixed(3)}`,base*mult-base]);total=base*mult;}
+  }
+  // Rations
+  const P=k.ration_prod,ST=k.ration_store,EM=k.empress;let rations=null;
+  if(P.present||ST.present||EM.present){
+    let pm=1;if(EM.present&&EM.known>0)pm=RULES.empress_stack?Math.pow(RULES.empress_mult,EM.known):RULES.empress_mult;
+    rations={prod:P.present&&!P.unknown.length?P.known*pm:null,prodBase:P.known,pm,store:ST.present&&!ST.unknown.length?ST.known:null,
+      prodUnknown:P.unknown.length>0,storeUnknown:ST.unknown.length>0,empressUnknown:EM.unknown.length>0};
+  }
+  const hasUnits=UNIT_KINDS.some(x=>k[x].present);
+  return{total,lines,unknown,warn,notes,hasUnits,rations,k};
+}
+function cpBoxHtml(stats,title="Combat power"){
+  const c=combat(stats);
+  if(!c.hasUnits)return `<div class="cp-box"><div class="cp-h"><span class="t">${title}</span><span class="n">—</span></div><div class="cp-note">No troop numbers recorded.</div></div>`;
+  return `<div class="cp-box">
+    <div class="cp-h"><span class="t">${title}</span><span class="n">${fmt(c.total)}${c.unknown.length?"+":""}</span></div>
+    <div class="cp-note" style="margin:0 0 6px">Measured in infantry-equivalents</div>
+    ${c.lines.map(([l,v])=>`<div class="cp-line"><span>${esc(l)}</span><span>${fmt(v)}</span></div>`).join("")}
+    ${c.unknown.length?`<div class="cp-warn">Partial total: ${esc(c.unknown.join(", "))} ${c.unknown.length===1?"is":"are"} Unknown and not counted.</div>`:""}
+    ${c.warn.map(w=>`<div class="cp-warn">${esc(w)}</div>`).join("")}
+    ${c.notes.map(w=>`<div class="cp-note">${esc(w)}</div>`).join("")}
+  </div>`;
+}
+function rationHtml(stats){
+  const r=combat(stats).rations;if(!r)return"";
+  const prod=r.prod==null?'<span class="v unknown">Unknown</span>':`<span class="v">${fmt(r.prod)} / day</span>`;
+  const store=r.store==null?'<span class="v unknown">Unknown</span>':`<span class="v">${fmt(r.store)}</span>`;
+  return `<div class="sec-h">Supply</div>
+    <div class="srow"><span class="k">Ration production${r.pm!==1?` (Empress ×${+r.pm.toFixed(3)})`:""}</span>${prod}</div>
+    <div class="srow"><span class="k">Ration storage</span>${store}</div>
+    ${r.empressUnknown?'<div class="cp-note">Empress card bonus is Unknown, so production is shown without it.</div>':""}`;
+}
+
+/* ============================================================
+   Distance and travel
+   ============================================================ */
+const W=()=>S.map?.img_w||1, Hh=()=>S.map?.img_h||1;
+function pxDist(a,b){return Math.hypot((a.x-b.x)*W(),(a.y-b.y)*Hh());}
+function dayScale(){ // days of dragon flight per map pixel
+  const sc=S.map?.scale;if(!sc||!sc.days)return null;
+  const d=pxDist({x:sc.ax,y:sc.ay},{x:sc.bx,y:sc.by});return d>0?sc.days/d:null;
+}
+function fmtDays(d){
+  if(d==null)return"?";
+  if(d<1){const h=d*24;return h<1?"under an hour":`${Math.round(h)} hour${Math.round(h)===1?"":"s"}`;}
+  return `${d<10?d.toFixed(1).replace(/\.0$/,""):Math.round(d)} day${d===1?"":"s"}`;
+}
+function mountainFraction(a,b){
+  if(!TERRAIN)return 0;
+  const n=Math.max(2,Math.ceil(Math.hypot((b.x-a.x)*TERRAIN.cols,(b.y-a.y)*TERRAIN.rows)*2));
+  let m=0;for(let i=0;i<=n;i++){const t=i/n;if(terrainAt(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t))m++;}
+  return m/(n+1);
+}
+// Air time scales with the speed stat: speed 3 matches the map scale, speed 6 would halve it, speed 1.5 double it.
+const airDays=(base,speed)=>base*(RULES.base_speed||3)/Math.max(1,speed||3);
+// Returns days: {air (speed 3), ground, force (only when a force is given)}.
+function travel(a,b,force){
+  const ds=dayScale();if(!ds)return null;
+  const base=pxDist(a,b)*ds;
+  const mf=mountainFraction(a,b);
+  const ground=base*(RULES.ground_speed||5)*((1-mf)+mf*(RULES.mountain_mult||5));
+  let f=null,label="";
+  if(force){const ft=ftype(force);f=ft.air?airDays(base,force.speed):ground;label=ft.air?`${ft.label}, speed ${force.speed||3}`:ft.label;}
+  return{air:base,ground,mf,force:f,forceLabel:label};
+}
+function travelHtml(t,compact){
+  if(!t)return compact?"Set the map scale to see travel times":`<span class="cp-note">The map scale isn't set yet${isDM()?" (DM: use Set scale)":""}.</span>`;
+  const mt=t.mf>0.01?` <span style="opacity:.75">(${Math.round(t.mf*100)}% mountains)</span>`:"";
+  if(t.force!=null)return `<b>${fmtDays(t.force)}</b> <span style="opacity:.75">(${esc(t.forceLabel)})</span>${t.forceLabel.startsWith("Ground")?mt:""}`;
+  return [`Air, speed ${RULES.base_speed||3}: <b>${fmtDays(t.air)}</b>`,`Ground: <b>${fmtDays(t.ground)}</b>${mt}`].join(compact?"<br>":" · ");
+}
+
+/* ============================================================
+   Terrain (painted mountains), stored as a bit grid on the map
+   ============================================================ */
+let TERRAIN=null;
+function decodeTerrain(){
+  const t=S.map?.terrain;
+  const cols=TERRAIN_COLS,rows=Math.max(1,Math.round(TERRAIN_COLS*Hh()/W()));
+  const bits=new Uint8Array(cols*rows);
+  if(t&&t.data&&t.cols===cols&&t.rows===rows){
+    const bin=atob(t.data);for(let i=0;i<bits.length;i++)bits[i]=(bin.charCodeAt(i>>3)>>(i&7))&1;
+  }
+  TERRAIN={cols,rows,bits};drawTerrain();
+}
+function encodeTerrain(){
+  const {cols,rows,bits}=TERRAIN;const bytes=new Uint8Array(Math.ceil(bits.length/8));
+  for(let i=0;i<bits.length;i++)if(bits[i])bytes[i>>3]|=1<<(i&7);
+  let s="";bytes.forEach(b=>s+=String.fromCharCode(b));return{cols,rows,data:btoa(s)};
+}
+function terrainAt(x,y){if(!TERRAIN)return false;const c=Math.floor(x*TERRAIN.cols),r=Math.floor(y*TERRAIN.rows);
+  if(c<0||r<0||c>=TERRAIN.cols||r>=TERRAIN.rows)return false;return!!TERRAIN.bits[r*TERRAIN.cols+c];}
+function drawTerrain(){
+  const cv=$("terrainCv");if(!TERRAIN)return;
+  cv.width=TERRAIN.cols;cv.height=TERRAIN.rows;cv.style.width=W()+"px";cv.style.height=Hh()+"px";
+  const ctx=cv.getContext("2d");const img=ctx.createImageData(TERRAIN.cols,TERRAIN.rows);
+  TERRAIN.bits.forEach((b,i)=>{if(b){img.data[i*4]=200;img.data[i*4+1]=90;img.data[i*4+2]=40;img.data[i*4+3]=200;}});
+  ctx.putImageData(img,0,0);
+}
+function paintTerrain(p,radius,val){
+  const {cols,rows,bits}=TERRAIN;const cx=p.x*cols,cy=p.y*rows;
+  for(let r=Math.floor(cy-radius);r<=Math.ceil(cy+radius);r++)for(let c=Math.floor(cx-radius);c<=Math.ceil(cx+radius);c++){
+    if(c<0||r<0||c>=cols||r>=rows)continue;if((c+.5-cx)**2+(r+.5-cy)**2<=radius*radius)bits[r*cols+c]=val;}
+  drawTerrain();
+}
+
+/* ============================================================
+   Pan and zoom
+   ============================================================ */
+const VIEW={s:1,tx:0,ty:0};
+const sw=px=>(px/VIEW.s).toFixed(2);
+function applyView(){
+  $("world").style.transform=`translate(${VIEW.tx}px,${VIEW.ty}px) scale(${VIEW.s})`;
+  $("world").style.setProperty("--inv",1/VIEW.s);
+  if(!DRAG&&S.map)renderOverlay();
+}
+function fitView(){
+  const st=$("stage").getBoundingClientRect();if(!S.map)return;
+  VIEW.s=Math.min(st.width/W(),st.height/Hh())*0.98;
+  VIEW.tx=(st.width-W()*VIEW.s)/2;VIEW.ty=(st.height-Hh()*VIEW.s)/2;applyView();
+}
+function zoomAt(f,cx,cy){
+  const st=$("stage").getBoundingClientRect();
+  if(cx==null){cx=st.width/2;cy=st.height/2;}
+  const minS=Math.min(st.width/W(),st.height/Hh())*0.5,ns=Math.max(minS,Math.min(8,VIEW.s*f));
+  VIEW.tx=cx-(cx-VIEW.tx)*(ns/VIEW.s);VIEW.ty=cy-(cy-VIEW.ty)*(ns/VIEW.s);VIEW.s=ns;applyView();
+}
+function toMap(e){const st=$("stage").getBoundingClientRect();return{x:(e.clientX-st.left-VIEW.tx)/VIEW.s/W(),y:(e.clientY-st.top-VIEW.ty)/VIEW.s/Hh()};}
+function toScreen(p){const st=$("stage").getBoundingClientRect();return{x:st.left+VIEW.tx+p.x*W()*VIEW.s,y:st.top+VIEW.ty+p.y*Hh()*VIEW.s};}
+function flyTo(p){const st=$("stage").getBoundingClientRect();if(VIEW.s<1)VIEW.s=Math.min(1.2,VIEW.s*2);
+  VIEW.tx=st.width/2-p.x*W()*VIEW.s;VIEW.ty=st.height/2-p.y*Hh()*VIEW.s;applyView();}
+$("zIn").onclick=()=>zoomAt(1.35);$("zOut").onclick=()=>zoomAt(1/1.35);$("zFit").onclick=fitView;
+$("stage").addEventListener("wheel",e=>{e.preventDefault();const st=$("stage").getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*0.0015),e.clientX-st.left,e.clientY-st.top);},{passive:false});
+window.addEventListener("resize",()=>{if(S.map&&!VIEW._user)fitView();});
+
+function loadImage(){
+  const img=$("mapImg");
+  $("emptyMap").style.display="none";
+  if(!S.map){img.removeAttribute("src");$("markers").innerHTML="";$("overlay").innerHTML="";
+    $("emptyMap").style.display="flex";$("emptyMap").textContent=isDM()?"No maps yet. Use Maps to upload one.":"The DM hasn't added a map yet.";renderTools();return;}
+  img.onload=()=>{img.style.width=W()+"px";img.style.height=Hh()+"px";decodeTerrain();fitView();renderAll();};
+  img.onerror=()=>{$("emptyMap").style.display="flex";$("emptyMap").textContent="The map image couldn't load. Reload the page to try again.";};
+  if(S.map.image_url)img.src=S.map.image_url;else{decodeTerrain();fitView();renderAll();$("emptyMap").style.display="flex";$("emptyMap").textContent=isDM()?"This map has no image yet. Open Maps and use Add image.":"The DM hasn't added this map's image yet.";}
+}
+
+/* ============================================================
+   Rendering
+   ============================================================ */
+let TOOL="select",SHOW_CITIES=lsGet("wm_show_cities")==="1",SHOW_TERRAIN=false,BRUSH=4,PEN_SIDE=null;
+function renderAll(){renderMarkers();renderOverlay();renderTools();renderBanners();}
+function renderMapSelect(){
+  const sel=$("mapSel");sel.style.display=S.maps.length>1?"":"none";
+  sel.innerHTML=S.maps.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join("");
+  if(S.map)sel.value=S.map.id;
+}
+$("mapSel").onchange=e=>{closeSide();loadState(e.target.value);};
+
+function renderMarkers(){
+  const box=$("markers");if(!S.map){box.innerHTML="";return;}
+  $("world").classList.toggle("show-cities",SHOW_CITIES||TOOL==="place");
+  const v=V();
+  let html="";
+  v.cities.forEach(c=>{
+    html+=`<div class="mk city${c.hidden?" hid":""}${SEL&&SEL.type==="city"&&SEL.id===c.id?" sel":""}" data-type="city" data-id="${c.id}" style="left:${c.x*W()}px;top:${c.y*Hh()}px;--sc:${sideColor(c.side_id)}">${c.is_capital?'<span class="cap">★</span>':""}</div>`;
+  });
+  v.troops.forEach(t=>{
+    const c=combat(t.stats);const ini=(t.name||"?").split(/\s+/).map(w=>w[0]).join("").slice(0,3).toUpperCase();
+    html+=`<div class="mk troop${t.hidden?" hid":""}${SEL&&SEL.type==="troop"&&SEL.id===t.id?" sel":""}" data-type="troop" data-id="${t.id}" style="left:${t.x*W()}px;top:${t.y*Hh()}px;--tc:${sideColor(t.side_id)}">
+      <div class="tk" title="${esc(ftype(t).label)}">${esc(ini)}</div><div class="tl">${ftype(t).icon} ${esc(t.name)}${c.hasUnits?` · ${fmtK(c.total)}${c.unknown.length?"+":""}`:""}</div></div>`;
+  });
+  box.innerHTML=html;
+}
+function renderOverlay(extra=""){
+  const svg=$("overlay");if(!S.map){svg.innerHTML="";return;}
+  svg.setAttribute("width",W());svg.setAttribute("height",Hh());svg.setAttribute("viewBox",`0 0 ${W()} ${Hh()}`);
+  let s=`<defs>${S.sides.concat([{id:"none",color:"#e8dcc0"}]).map(sd=>`<marker id="ah_${sd.id}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${sd.color}"/></marker>`).join("")}</defs>`;
+  if(H&&H.drawings)H.drawings.forEach(d=>{
+    const col=d.side?sideColor(d.side):"#e8dcc0",pts=d.pts.map(p=>`${p.x*W()},${p.y*Hh()}`).join(" ");
+    s+=`<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="${sw(d.kind==="arrow"?4:3)}" stroke-linecap="round" stroke-linejoin="round" ${d.kind==="arrow"?`marker-end="url(#ah_${d.side||"none"})"`:""} opacity=".9"/>`;
+  });
+  if(isDM()&&TOOL==="scale"&&S.map.scale&&S.map.scale.days){const sc=S.map.scale;
+    s+=`<line x1="${sc.ax*W()}" y1="${sc.ay*Hh()}" x2="${sc.bx*W()}" y2="${sc.by*Hh()}" stroke="#c9a24b" stroke-width="${sw(2)}" stroke-dasharray="${sw(6)} ${sw(4)}"/>`;}
+  svg.innerHTML=s+extra;
+}
+function lineSvg(a,b,col="#fff"){return `<line x1="${a.x*W()}" y1="${a.y*Hh()}" x2="${b.x*W()}" y2="${b.y*Hh()}" stroke="${col}" stroke-width="${sw(3)}" stroke-dasharray="${sw(9)} ${sw(6)}"/><circle cx="${a.x*W()}" cy="${a.y*Hh()}" r="${5/VIEW.s}" fill="${col}"/>`;}
+function renderBanners(){
+  $("hypoBanner").classList.toggle("on",!!H);$("hypoApply").style.display=H&&ME&&ME.is_dm&&!PREVIEW?"":"none";
+  $("btnHypo").classList.toggle("hypo-on",!!H);
+  $("previewBanner").classList.toggle("on",PREVIEW);$("btnPreview").classList.toggle("on",PREVIEW);
+}
+function renderTools(){
+  const t=[];const b=(id,label,title)=>`<button class="tool${TOOL===id?" on":""}" data-tool="${id}" title="${esc(title)}">${label}</button>`;
+  t.push(`<input type="search" id="findBox" placeholder="Find…" list="findList"><datalist id="findList">${V().cities.concat(V().troops).map(x=>`<option value="${esc(x.name)}">`).join("")}</datalist>`);
+  t.push(b("select","✋ Move / select","Pan the map, click a city or force. Drag forces to move them."));
+  t.push(b("measure","📏 Measure","Drag between two points to see travel times"));
+  if(canEdit()){
+    t.push('<div class="sep"></div>');
+    t.push(b("addTroop","⚔ New force","Click the map to place a new force"));
+    t.push(b("place","⌖ Cities","Click empty map to add a city marker, drag a marker to move it"));
+  }
+  if(H){
+    t.push('<div class="sep"></div><div class="lbl">Draw (plan only)</div>');
+    t.push(b("arrow","➜ Arrow","Drag to draw an arrow"));t.push(b("pen","✎ Pen","Draw freehand"));
+    t.push(`<select id="penSide" title="Drawing color"><option value="">Neutral</option>${S.sides.map(s=>`<option value="${s.id}"${PEN_SIDE===s.id?" selected":""}>${esc(s.name)}</option>`).join("")}</select>`);
+    t.push(`<button class="tool" id="undoDraw">↶ Undo drawing</button><button class="tool" id="clearDraw">✕ Clear drawings</button>`);
+  }
+  if(isDM()){
+    t.push('<div class="sep"></div><div class="lbl">Map setup</div>');
+    t.push(b("scale","⟷ Set scale","Click two points and enter the dragon-flight days between them"));
+    t.push(b("terrain","⛰ Paint mountains","Paint where ground units move slower. Hold Shift (or pick Erase) to remove."));
+    if(TOOL==="terrain")t.push(`<div class="lbl">Brush ${BRUSH}</div><input type="range" id="brush" min="1" max="12" value="${BRUSH}"><label class="check" style="font-size:.8rem"><input type="checkbox" id="eraseChk"${ERASE?" checked":""}> Erase</label><button class="tool go" id="saveTerrain">💾 Save mountains</button>`);
+  }
+  t.push('<div class="sep"></div>');
+  t.push(`<label class="check" style="font-size:.8rem"><input type="checkbox" id="showCities"${SHOW_CITIES?" checked":""}> Show city markers</label>`);
+  t.push(`<label class="check" style="font-size:.8rem"><input type="checkbox" id="showTerrain"${SHOW_TERRAIN||TOOL==="terrain"?" checked":""}> Show mountains</label>`);
+  $("tools").innerHTML=t.join("");
+  $("tools").querySelectorAll("[data-tool]").forEach(el=>el.onclick=()=>setTool(el.dataset.tool));
+  $("showCities").onchange=e=>{SHOW_CITIES=e.target.checked;lsSet("wm_show_cities",SHOW_CITIES?"1":null);renderMarkers();};
+  $("showTerrain").onchange=e=>{SHOW_TERRAIN=e.target.checked;$("terrainCv").classList.toggle("on",SHOW_TERRAIN||TOOL==="terrain");};
+  $("terrainCv").classList.toggle("on",SHOW_TERRAIN||TOOL==="terrain");
+  const fb=$("findBox");fb.onchange=()=>{const q=fb.value.trim().toLowerCase();const v=V();
+    const hit=v.cities.find(c=>c.name.toLowerCase()===q)||v.troops.find(c=>c.name.toLowerCase()===q)||v.cities.concat(v.troops).find(c=>c.name.toLowerCase().includes(q));
+    if(hit){flyTo(hit);openSide(v.cities.includes(hit)?"city":"troop",hit.id);fb.value="";}else toast("Nothing called that on this map");};
+  if($("penSide"))$("penSide").onchange=e=>PEN_SIDE=e.target.value||null;
+  if($("undoDraw"))$("undoDraw").onclick=()=>{H.drawings.pop();saveHypoLocal();renderOverlay();};
+  if($("clearDraw"))$("clearDraw").onclick=()=>{H.drawings=[];saveHypoLocal();renderOverlay();};
+  if($("brush"))$("brush").oninput=e=>{BRUSH=+e.target.value;e.target.previousElementSibling.textContent="Brush "+BRUSH;};
+  if($("eraseChk"))$("eraseChk").onchange=e=>ERASE=e.target.checked;
+  if($("saveTerrain"))$("saveTerrain").onclick=saveTerrain;
+}
+let ERASE=false,SCALE_PTS=[];
+function setTool(t){
+  if(TOOL==="terrain"&&t!=="terrain"&&TERRAIN_DIRTY){if(!confirm("Leave without saving the mountains you painted?"))return;TERRAIN_DIRTY=false;decodeTerrain();}
+  TOOL=TOOL===t&&t!=="select"?"select":t;SCALE_PTS=[];
+  $("stage").className=TOOL==="select"?"":"tool-"+(TOOL==="addTroop"?"place":TOOL);
+  const hints={measure:"Drag between two points to measure travel time",addTroop:"Click the map to place a new force",
+    place:"Click empty map to add a city. Drag a city marker to move it. Click a marker to edit it.",
+    scale:"Click the first point of a known distance (for example Basgiath)",terrain:"Paint mountain areas. Ground units take longer through them.",
+    pen:"Drag to draw",arrow:"Drag to draw an arrow"};
+  hint(hints[TOOL]||"");renderAll();
+}
+function hint(t){$("hint").textContent=t;$("hint").classList.toggle("on",!!t);}
+let TERRAIN_DIRTY=false;
+async function saveTerrain(){
+  try{await api("save_map",{map:{id:S.map.id,terrain:encodeTerrain()}});TERRAIN_DIRTY=false;toast("Mountains saved");await loadState();}
+  catch(e){toast("Not saved: "+e.message,4000);}
+}
+
+/* ============================================================
+   Pointer handling on the map
+   ============================================================ */
+let DRAG=null;const PTRS=new Map();
+function cityAtScreen(e,exceptId){
+  let best=null,bd=22;V().cities.forEach(c=>{if(c.id===exceptId)return;const p=toScreen(c);const d=Math.hypot(p.x-e.clientX,p.y-e.clientY);if(d<bd){bd=d;best=c;}});return best;
+}
+function nearestCity(p){let best=null,bd=Infinity;V().cities.forEach(c=>{const d=pxDist(p,c);if(d<bd){bd=d;best=c;}});return best;}
+function showDragTip(e,html){const t=$("dragTip");t.innerHTML=html;t.style.display="block";t.style.left=(e.clientX+16)+"px";t.style.top=(e.clientY+14)+"px";
+  const r=t.getBoundingClientRect();if(r.right>innerWidth-6)t.style.left=(e.clientX-r.width-12)+"px";if(r.bottom>innerHeight-6)t.style.top=(e.clientY-r.height-12)+"px";}
+function hideDragTip(){$("dragTip").style.display="none";}
+
+$("stage").addEventListener("pointerdown",e=>{
+  if(e.target.closest(".tools,.zoombox,.hint"))return;
+  PTRS.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(PTRS.size===2){DRAG={kind:"pinch",d0:pinchDist(),s0:VIEW.s};return;}
+  if(!S.map)return;
+  $("stage").setPointerCapture(e.pointerId);
+  const mk=e.target.closest(".mk");const p=toMap(e);
+  if(mk){
+    const type=mk.dataset.type,id=mk.dataset.id;
+    const ent=(type==="city"?V().cities:V().troops).find(x=>x.id===id);
+    const movable=canEdit()&&(type==="troop"&&(TOOL==="select"||TOOL==="addTroop")||type==="city"&&TOOL==="place");
+    DRAG={kind:movable?"entity":"click",type,id,ent,start:{x:ent.x,y:ent.y},sx:e.clientX,sy:e.clientY,moved:false,el:mk};
+    return;
+  }
+  if(TOOL==="measure"){DRAG={kind:"measure",a:p};return;}
+  if(TOOL==="pen"||TOOL==="arrow"){DRAG={kind:"draw",d:{kind:TOOL,side:PEN_SIDE,pts:[p]}};return;}
+  if(TOOL==="terrain"){DRAG={kind:"terrain",val:(e.shiftKey||ERASE)?0:1};paintTerrain(p,BRUSH,DRAG.val);TERRAIN_DIRTY=true;return;}
+  DRAG={kind:"pan",sx:e.clientX,sy:e.clientY,tx:VIEW.tx,ty:VIEW.ty,moved:false,p};
+  $("stage").classList.add("panning");
+});
+function pinchDist(){const a=[...PTRS.values()];return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);}
+$("stage").addEventListener("pointermove",e=>{
+  if(PTRS.has(e.pointerId))PTRS.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(!DRAG){hoverTip(e);return;}
+  $("hoverTip").style.display="none";
+  const p=toMap(e);
+  if(DRAG.kind==="pinch"&&PTRS.size===2){const a=[...PTRS.values()];const st=$("stage").getBoundingClientRect();
+    zoomAt(DRAG.s0*pinchDist()/DRAG.d0/VIEW.s,(a[0].x+a[1].x)/2-st.left,(a[0].y+a[1].y)/2-st.top);VIEW._user=true;return;}
+  if(DRAG.kind==="pan"){const dx=e.clientX-DRAG.sx,dy=e.clientY-DRAG.sy;if(Math.abs(dx)+Math.abs(dy)>3)DRAG.moved=true;
+    VIEW.tx=DRAG.tx+dx;VIEW.ty=DRAG.ty+dy;VIEW._user=true;applyView();return;}
+  if(DRAG.kind==="measure"){renderOverlay(lineSvg(DRAG.a,p,"#c9a24b"));showDragTip(e,travelHtml(travel(DRAG.a,p),true));return;}
+  if(DRAG.kind==="draw"){if(DRAG.d.kind==="arrow")DRAG.d.pts=[DRAG.d.pts[0],p];else DRAG.d.pts.push(p);
+    const col=DRAG.d.side?sideColor(DRAG.d.side):"#e8dcc0";
+    renderOverlay(`<polyline points="${DRAG.d.pts.map(q=>`${q.x*W()},${q.y*Hh()}`).join(" ")}" fill="none" stroke="${col}" stroke-width="${sw(3)}" ${DRAG.d.kind==="arrow"?`marker-end="url(#ah_${DRAG.d.side||"none"})"`:""}/>`);return;}
+  if(DRAG.kind==="terrain"){paintTerrain(p,BRUSH,DRAG.val);return;}
+  if(DRAG.kind==="entity"||DRAG.kind==="click"){
+    if(!DRAG.moved&&Math.hypot(e.clientX-DRAG.sx,e.clientY-DRAG.sy)<4)return;
+    if(DRAG.kind==="click"){ // not movable: treat as a pan
+      DRAG={kind:"pan",sx:e.clientX,sy:e.clientY,tx:VIEW.tx,ty:VIEW.ty,moved:true};return;}
+    DRAG.moved=true;DRAG.el.classList.add("dragging");
+    DRAG.el.style.left=p.x*W()+"px";DRAG.el.style.top=p.y*Hh()+"px";DRAG.cur=p;
+    $("markers").querySelectorAll(".city.drop").forEach(x=>x.classList.remove("drop"));
+    if(DRAG.type==="troop"){
+      const tgt=cityAtScreen(e);DRAG.target=tgt;
+      if(tgt)$("markers").querySelector(`.city[data-id="${tgt.id}"]`)?.classList.add("drop");
+      renderOverlay(lineSvg(DRAG.start,p,sideColor(DRAG.ent.side_id)));
+      showDragTip(e,`<b>${esc(DRAG.ent.name)}</b>${tgt?` → ${esc(tgt.name)}`:""}<br>${travelHtml(travel(DRAG.start,p,DRAG.ent),true)}`);
+    }
+  }
+});
+function endPointer(e){
+  PTRS.delete(e.pointerId);
+  $("stage").classList.remove("panning");hideDragTip();
+  const d=DRAG;DRAG=null;if(!d)return;
+  if(d.kind==="pinch")return;
+  const p=toMap(e);
+  if(d.kind==="pan"&&!d.moved){
+    if(TOOL==="addTroop"&&canEdit())return newForceAt(d.p);
+    if(TOOL==="place"&&canEdit())return newCityAt(d.p);
+    if(TOOL==="scale"&&isDM())return scaleClick(d.p);
+    closeSide();return;
+  }
+  if(d.kind==="measure"){setTimeout(()=>renderOverlay(),1500);return;}
+  if(d.kind==="draw"){if(d.d.pts.length>1){H.drawings.push(d.d);saveHypoLocal();}renderOverlay();return;}
+  if(d.kind==="click"||(d.kind==="entity"&&!d.moved)){d.el?.classList.remove("dragging");openSide(d.type,d.id);return;}
+  if(d.kind==="entity"){
+    renderOverlay();$("markers").querySelectorAll(".city.drop").forEach(x=>x.classList.remove("drop"));
+    if(d.type==="city"){d.ent.x=p.x;d.ent.y=p.y;commit({cities:[d.ent]});return;}
+    if(d.target)return dropMenu(e,d);
+    moveTroop(d.ent,p,d.start);
+  }
+}
+$("stage").addEventListener("pointerup",endPointer);
+$("stage").addEventListener("pointercancel",endPointer);
+
+function hoverTip(e){
+  const mk=e.target.closest&&e.target.closest(".mk");const t=$("hoverTip");
+  if(!mk){t.style.display="none";return;}
+  const v=V();const ent=(mk.dataset.type==="city"?v.cities:v.troops).find(x=>x.id===mk.dataset.id);if(!ent){t.style.display="none";return;}
+  const c=combat(ent.stats);
+  t.innerHTML=`<b>${esc(ent.name)}</b> · ${esc(sideName(ent.side_id))}${c.hasUnits?` · CP ${fmtK(c.total)}${c.unknown.length?"+":""}`:""}${ent.status?` · ${esc(ent.status)}`:""}`;
+  t.style.display="block";t.style.left=(e.clientX+14)+"px";t.style.top=(e.clientY-30)+"px";
+}
+
+function moveTroop(t,p,from){
+  const tr=travel(from,p,t);const near=nearestCity(p);
+  t.x=p.x;t.y=p.y;
+  commit({troops:[t],log:[`Moved ${t.name}${near?` to near ${near.name}`:""}${tr?` (${fmtDays(tr.force)})`:""}`]});
+}
+function dropMenu(e,d){
+  const city=d.target,t=d.ent;closeDropMenu();
+  const m=document.createElement("div");m.className="dropmenu";m.id="dropMenu";
+  m.innerHTML=`<div class="dh">${esc(t.name)} → ${esc(city.name)}</div>
+    <button data-a="station">Station in ${esc(city.name)} (join its garrison)</button>
+    <button data-a="part">Transfer part of the force…</button>
+    <button data-a="place">Just move it next to ${esc(city.name)}</button>
+    <button data-a="cancel">Cancel</button>`;
+  document.body.appendChild(m);
+  m.style.left=Math.min(e.clientX,innerWidth-250)+"px";m.style.top=Math.min(e.clientY,innerHeight-200)+"px";
+  m.onclick=ev=>{const a=ev.target.dataset.a;if(!a)return;closeDropMenu();
+    if(a==="station")stationIn(t,city,d.start);
+    else if(a==="part"){renderMarkers();openTransfer({type:"troop",id:t.id},{type:"city",id:city.id});}
+    else if(a==="place")moveTroop(t,{x:city.x+0.012,y:city.y-0.012},d.start);
+    else renderMarkers();};
+}
+function closeDropMenu(){$("dropMenu")?.remove();}
+document.addEventListener("pointerdown",e=>{if($("dropMenu")&&!e.target.closest("#dropMenu")){closeDropMenu();renderMarkers();}},true);
+
+/* ============================================================
+   Creating things
+   ============================================================ */
+function templateFor(sideId){const s=sideById(sideId);return clone((s&&s.template)||[]).map(r=>({...r,id:rid(),value:r.kind==="other"?null:null}));}
+function newCityAt(p){
+  openModal(`<h3>New city</h3>
+    <div class="fgrid"><div class="ffield"><label>Name</label><input id="ncName" maxlength="80"></div>
+    <div class="ffield"><label>Side</label><select id="ncSide"><option value="">Unaligned</option>${S.sides.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select></div></div>
+    <p class="cp-note">The side's default info rows are added, all set to Unknown.</p>
+    <div class="modal-foot"><button class="mini-btn" onclick="closeModal()">Cancel</button><button class="mini-btn go" id="ncGo">Add city</button></div>`);
+  $("ncName").focus();
+  $("ncGo").onclick=async()=>{
+    const side=$("ncSide").value||null;
+    const c={id:uid(),name:$("ncName").value.trim()||"New city",x:p.x,y:p.y,side_id:side,is_capital:false,hidden:false,stats:templateFor(side),notes:"",dm_notes:""};
+    V().cities.push(c);closeModal();renderMarkers();SEL={type:"city",id:c.id};
+    await commit({cities:[c],log:[`Added city ${c.name}`]});openSide("city",SEL.id);
+  };
+}
+function newForceAt(p,preset){
+  const near=nearestCity(p);
+  openModal(`<h3>New force</h3>
+    <div class="fgrid"><div class="ffield"><label>Name</label><input id="nfName" maxlength="80" placeholder="e.g. Second Wing"></div>
+    <div class="ffield"><label>Side</label><select id="nfSide">${S.sides.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}<option value="">Unaligned</option></select></div>
+    <div class="ffield"><label>Force type</label><select id="nfType">${Object.entries(FORCE_TYPES).map(([k,v])=>`<option value="${k}">${v.icon} ${v.label}</option>`).join("")}</select></div>
+    <div class="ffield" id="nfSpeedW"><label>Speed stat (1–5)</label><select id="nfSpeed">${[1,2,3,4,5].map(n=>`<option${n===3?" selected":""}>${n}</option>`).join("")}</select></div>
+    <div class="ffield full"><label>Composition (leave blank for Unknown)</label></div>
+    <div id="nfComp" class="fgrid ffield full"></div></div>
+    ${near?`<p class="cp-note">Placed near ${esc(near.name)}.</p>`:""}
+    <div class="modal-foot"><button class="mini-btn" onclick="closeModal()">Cancel</button><button class="mini-btn go" id="nfGo">Place force</button></div>`);
+  $("nfName").focus();
+  const compUpd=()=>{const ft=FORCE_TYPES[$("nfType").value];$("nfSpeedW").style.visibility=ft.air?"":"hidden";
+    $("nfComp").innerHTML=ft.kinds.filter(k=>k!=="other").map(k=>`<div class="ffield"><label>${KIND_LABEL[k]}</label><input type="number" min="0" data-k="${k}" class="nfk"></div>`).join("");};
+  $("nfType").onchange=compUpd;compUpd();
+  $("nfGo").onclick=async()=>{
+    const stats=[];document.querySelectorAll(".nfk").forEach(i=>{if(i.value!=="")stats.push({id:rid(),label:KIND_LABEL[i.dataset.k],kind:i.dataset.k,value:Math.max(0,parseInt(i.value)||0),hidden:false});});
+    const t={id:uid(),name:$("nfName").value.trim()||"New force",x:p.x,y:p.y,side_id:$("nfSide").value||null,force_type:$("nfType").value,speed:+$("nfSpeed").value,status:"",hidden:false,stats,notes:"",dm_notes:""};
+    V().troops.push(t);closeModal();renderMarkers();SEL={type:"troop",id:t.id};
+    await commit({troops:[t],log:[`Raised force ${t.name}${near?` near ${near.name}`:""}`]});openSide("troop",SEL.id);
+  };
+}
+function scaleClick(p){
+  SCALE_PTS.push(p);
+  if(SCALE_PTS.length===1){hint("Now click the second point (for example the Esben Mountains)");renderOverlay(`<circle cx="${p.x*W()}" cy="${p.y*Hh()}" r="${6/VIEW.s}" fill="#c9a24b"/>`);return;}
+  const [a,b]=SCALE_PTS;SCALE_PTS=[];renderOverlay(lineSvg(a,b,"#c9a24b"));
+  const na=nearestCity(a),nb=nearestCity(b);
+  openModal(`<h3>Set the map scale</h3>
+    <p class="sub">How long does a dragon take to fly between the two points you clicked? Every travel time on this map comes from this.</p>
+    <div class="fgrid"><div class="ffield"><label>From (label)</label><input id="scFrom" value="${esc(na?na.name:"")}"></div>
+    <div class="ffield"><label>To (label)</label><input id="scTo" value=""></div>
+    <div class="ffield"><label>Days of dragon flight</label><input id="scDays" type="number" min="0.01" step="0.1" value="7"></div></div>
+    <div class="modal-foot"><button class="mini-btn" onclick="closeModal();setTool('select')">Cancel</button><button class="mini-btn go" id="scGo">Save scale</button></div>`);
+  $("scGo").onclick=async()=>{
+    const days=parseFloat($("scDays").value);if(!(days>0))return toast("Enter a number of days");
+    try{await api("save_map",{map:{id:S.map.id,scale:{ax:a.x,ay:a.y,bx:b.x,by:b.y,days,from:$("scFrom").value,to:$("scTo").value}}});closeModal();setTool("select");toast("Scale saved");await loadState();}
+    catch(e){toast(e.message,4000);}
+  };
+}
+
+/* ============================================================
+   Side panel
+   ============================================================ */
+function findEnt(type,id){return(type==="city"?V().cities:V().troops).find(x=>x.id===id);}
+function closeSide(){SEL=null;$("side").classList.remove("open");document.querySelectorAll(".mk.sel").forEach(x=>x.classList.remove("sel"));}
+function openSide(type,id,keepScroll){
+  const ent=findEnt(type,id);if(!ent){closeSide();return;}
+  SEL={type,id};const inner=$("sideInner");const scroll=inner.scrollTop;
+  document.querySelectorAll(".mk.sel").forEach(x=>x.classList.remove("sel"));
+  document.querySelector(`.mk[data-id="${id}"]`)?.classList.add("sel");
+  const ed=canEdit();const sc=sideColor(ent.side_id);
+  const sidesOpts=`<option value="">Unaligned</option>`+S.sides.map(s=>`<option value="${s.id}"${s.id===ent.side_id?" selected":""}>${esc(s.name)}</option>`).join("");
+  let h=`<button class="side-close" id="sideClose" aria-label="Close">×</button>`;
+  h+=ed?`<input class="side-name" id="eName" value="${esc(ent.name)}" maxlength="80">`:`<div class="side-name">${esc(ent.name)}</div>`;
+  h+=`<div class="side-sub">`;
+  h+=ed?`<select class="inline-sel" id="eSide">${sidesOpts}</select>`:`<span class="tag side-tag" style="--sc:${sc}">${esc(sideName(ent.side_id))}</span>`;
+  if(type==="city"&&ent.is_capital)h+=`<span class="tag">Capital city</span>`;
+  if(type==="troop"){const ft=ftype(ent);
+    h+=`<span class="tag dim">${ft.icon} ${esc(ft.label)}</span>`;
+    if(ft.air)h+=ed?`<label style="font-style:normal;font-size:.85rem">Speed <select class="inline-sel" id="eSpeed">${[1,2,3,4,5].map(n=>`<option${n===(ent.speed||3)?" selected":""}>${n}</option>`).join("")}</select></label>`:`<span class="tag dim">Speed ${ent.speed||3}</span>`;}
+  if(type==="troop")h+=ed?`<input class="inline-sel" id="eStatus" list="statusList" placeholder="Status" value="${esc(ent.status||"")}" style="width:120px"><datalist id="statusList"><option>Garrisoned</option><option>Marching</option><option>Engaged</option><option>Besieging</option><option>Resting</option><option>Routed</option></datalist>`:(ent.status?`<span class="tag dim">${esc(ent.status)}</span>`:"");
+  if(ent.hidden)h+=`<span class="tag" style="border-color:var(--blood);color:var(--blood-bright)">Hidden from players</span>`;
+  h+=`</div>`;
+  if(H)h+=`<div class="cp-note" style="text-align:center;color:var(--hypo)">Hypothetical copy</div>`;
+  h+=cpBoxHtml(ent.stats,type==="city"?"City combat power":"Force combat power");
+  h+=`<div class="sec-h"><span>${type==="city"?"City info":"Composition"}</span>${ed?'<button class="mini-btn" id="addRow">+ Add info</button>':""}</div>`;
+  h+=`<div id="rows">${rowsHtml(ent,ed)}</div>`;
+  h+=rationHtml(ent.stats);
+  // travel from here to the nearest cities
+  const others=V().cities.filter(c=>c.id!==ent.id).map(c=>({c,d:pxDist(ent,c)})).sort((a,b)=>a.d-b.d).slice(0,3);
+  if(others.length&&dayScale()){h+=`<div class="sec-h">Nearest cities</div>`+others.map(o=>`<div class="travel"><b>${esc(o.c.name)}</b>: ${travelHtml(travel(ent,o.c,type==="troop"?ent:null))}</div>`).join("");}
+  if(ed){
+    h+=`<div class="actions">`;
+    if(type==="city")h+=`<button class="mini-btn go" id="aDeploy">Deploy a force</button><button class="mini-btn" id="aXfer">Transfer troops…</button>`;
+    else h+=`<button class="mini-btn go" id="aXfer">Transfer / station…</button><button class="mini-btn" id="aSplit">Split force</button>`;
+    h+=`</div>`;
+  }
+  h+=`<div class="sec-h">Notes${ed?" (players can read)":""}</div>`;
+  h+=ed?`<textarea class="notes" id="eNotes" placeholder="Visible to players">${esc(ent.notes||"")}</textarea>`:(ent.notes?`<div class="pubnote">${esc(ent.notes)}</div>`:`<div class="cp-note">No notes.</div>`);
+  if(ed&&(isDM()||H)){
+    if(isDM()||ent.dm_notes!=null)h+=`<div class="sec-h" style="color:var(--blood-bright)">DM notes (never shown to players)</div><textarea class="notes dm" id="eDmNotes">${esc(ent.dm_notes||"")}</textarea>`;
+    h+=`<details class="more"><summary>More options</summary>
+      ${type==="city"?`<label class="check"><input type="checkbox" id="eCap"${ent.is_capital?" checked":""}> Capital city</label>`:""}
+      ${isDM()||H?`<label class="check"><input type="checkbox" id="eHidden"${ent.hidden?" checked":""}> Hide this ${type==="city"?"city":"force"} from players</label>`:""}
+      ${type==="city"?`<button class="mini-btn" id="eTpl" style="margin-top:8px">Add missing rows from side's defaults</button>`:""}
+      <div class="actions"><button class="mini-btn danger" id="eDel">Delete ${type==="city"?"city marker":"force"}</button></div></details>`;
+  }
+  inner.innerHTML=h;$("side").classList.add("open");if(keepScroll)inner.scrollTop=scroll;
+  wireSide(type,ent);
+}
+function kindsFor(ent){return ent&&ent.force_type?KINDS.filter(([k])=>ftype(ent).kinds.includes(k)):KINDS;}
+function rowsHtml(ent,ed){
+  const rows=ent.stats||[];const kl=kindsFor(ent);
+  if(!rows.length)return `<div class="cp-note">${ed?"No info yet. Use + Add info.":"No info recorded."}</div>`;
+  if(!ed)return rows.map(r=>{const unk=r.value==null||r.value==="";
+    const v=unk?"Unknown":(r.kind==="other"?esc(r.value):r.kind==="empress"&&!RULES.empress_stack?(r.value>0?"Active":"None"):fmt(r.value));
+    return `<div class="srow"><span class="k">${esc(r.label)}</span><span class="v${unk?" unknown":""}">${v}</span></div>`;}).join("");
+  return rows.map((r,i)=>{
+    const unk=r.value==null||r.value==="";
+    return `<div class="erow" data-i="${i}">
+      <input class="lab" value="${esc(r.label)}" data-f="label" maxlength="80" title="Rename">
+      <input class="val" ${r.kind==="other"?'type="text"':'type="number" min="0"'} value="${unk?"":esc(r.value)}" placeholder="Unknown" data-f="value">
+      <button class="xbtn" data-f="del" title="Remove this row">×</button>
+      <div class="meta"><select data-f="kind" title="What this row counts as">${kl.map(([k,l])=>`<option value="${k}"${k===r.kind?" selected":""}>${l}</option>`).join("")}</select>
+      <label title="Hide this row from players"><input type="checkbox" data-f="hidden"${r.hidden?" checked":""}> hidden</label>
+      <label class="unk"><input type="checkbox" data-f="unknown"${unk?" checked":""}> Unknown</label></div></div>`;
+  }).join("");
+}
+let saveTimer=null;
+function wireSide(type,ent){
+  $("sideClose").onclick=closeSide;
+  if(!canEdit())return;
+  const save=(log)=>{clearTimeout(saveTimer);renderMarkers();
+    const payload=type==="city"?{cities:[ent]}:{troops:[ent]};if(log)payload.log=[log];
+    saveTimer=setTimeout(()=>commit(payload),log?0:350);};
+  const rerender=()=>openSide(type,ent.id,true);
+  $("eName").onchange=e=>{const old=ent.name;ent.name=e.target.value.trim()||old;save(old!==ent.name?`Renamed ${old} to ${ent.name}`:null);rerender();};
+  $("eSide").onchange=e=>{ent.side_id=e.target.value||null;save(`${ent.name} now belongs to ${sideName(ent.side_id)}`);rerender();};
+  if($("eSpeed"))$("eSpeed").onchange=e=>{ent.speed=+e.target.value;save(`${ent.name} speed set to ${ent.speed}`);rerender();};
+  if($("eStatus"))$("eStatus").onchange=e=>{ent.status=e.target.value.trim();save(`${ent.name}: ${ent.status||"no status"}`);};
+  $("eNotes").onchange=e=>{ent.notes=e.target.value;save();};
+  if($("eDmNotes"))$("eDmNotes").onchange=e=>{ent.dm_notes=e.target.value;save();};
+  if($("eCap"))$("eCap").onchange=e=>{ent.is_capital=e.target.checked;save();rerender();};
+  if($("eHidden"))$("eHidden").onchange=e=>{ent.hidden=e.target.checked;save();rerender();};
+  if($("eTpl"))$("eTpl").onclick=()=>{const have=new Set(ent.stats.map(r=>r.kind+"|"+r.label));
+    templateFor(ent.side_id).forEach(r=>{if(!have.has(r.kind+"|"+r.label))ent.stats.push(r);});save();rerender();};
+  $("addRow").onclick=()=>openAddRow(ent,()=>{save();rerender();});
+  $("rows").querySelectorAll(".erow").forEach(row=>{
+    const r=ent.stats[+row.dataset.i];
+    row.querySelectorAll("[data-f]").forEach(el=>{
+      const f=el.dataset.f;
+      const ev=el.tagName==="BUTTON"?"onclick":"onchange";
+      el[ev]=()=>{
+        if(f==="label")r.label=el.value.trim()||r.label;
+        else if(f==="value"){r.value=el.value===""?null:(r.kind==="other"?el.value:Math.max(0,parseInt(el.value)||0));}
+        else if(f==="kind"){r.kind=el.value;if(r.kind!=="other"&&r.value!=null&&isNaN(+r.value))r.value=null;}
+        else if(f==="hidden")r.hidden=el.checked;
+        else if(f==="unknown"){if(el.checked)r.value=null;else{r.value=r.kind==="other"?"":0;}}
+        else if(f==="del"){if(!confirm(`Remove "${r.label}"?`))return;ent.stats.splice(+row.dataset.i,1);}
+        save();rerender();
+      };
+    });
+  });
+  if($("aDeploy"))$("aDeploy").onclick=()=>openTransfer({type,id:ent.id},{type:"new"});
+  if($("aXfer"))$("aXfer").onclick=()=>openTransfer({type,id:ent.id},null);
+  if($("aSplit"))$("aSplit").onclick=()=>openTransfer({type,id:ent.id},{type:"new"});
+  if($("eDel"))$("eDel").onclick=async()=>{
+    if(!confirm(`Delete ${ent.name}? ${H?"(hypothetical only)":"This can't be undone."}`))return;
+    const list=type==="city"?V().cities:V().troops;list.splice(list.indexOf(ent),1);closeSide();renderMarkers();
+    await commit(type==="city"?{delete_cities:[ent.id],log:[`Deleted city ${ent.name}`]}:{delete_troops:[ent.id],log:[`Disbanded/removed force ${ent.name}`]});
+  };
+}
+function openAddRow(ent,done){
+  openModal(`<h3>Add info</h3>
+    <div class="fgrid"><div class="ffield"><label>Name</label><input id="arLabel" maxlength="80" placeholder="e.g. Rider Garrison"></div>
+    <div class="ffield"><label>Counts as</label><select id="arKind">${kindsFor(ent).map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></div>
+    <div class="ffield"><label>Value (blank = Unknown)</label><input id="arVal"></div>
+    <div class="ffield"><label>&nbsp;</label><label class="check"><input type="checkbox" id="arHid"> Hidden from players</label></div></div>
+    <p class="cp-note">"Counts as" decides how the row feeds combat power, supply and movement. Use "Other" for anything that's just a note, like morale or commander.</p>
+    <div class="modal-foot"><button class="mini-btn" onclick="closeModal()">Cancel</button><button class="mini-btn go" id="arGo">Add</button></div>`);
+  $("arKind").onchange=()=>{if(!$("arLabel").value)$("arLabel").placeholder=KIND_LABEL[$("arKind").value];};
+  $("arLabel").focus();
+  $("arGo").onclick=()=>{const kind=$("arKind").value,v=$("arVal").value.trim();
+    ent.stats.push({id:rid(),label:$("arLabel").value.trim()||KIND_LABEL[kind],kind,value:v===""?null:(kind==="other"?v:Math.max(0,parseInt(v)||0)),hidden:$("arHid").checked});
+    closeModal();done();};
+}
+
+/* ============================================================
+   Transfers: city ⇄ city, city → new force, force → city/force, split
+   ============================================================ */
+function transferable(ent){
+  const out=[];
+  MOVABLE_KINDS.forEach(k=>{const x=sumKind(ent.stats,k);if(x.present&&x.known>0)out.push({kind:k,have:x.known,label:(ent.stats.find(r=>r.kind===k)||{}).label||KIND_LABEL[k]});});
+  return out;
+}
+function takeFrom(ent,kind,n){ // subtract from the rows of that kind, first row first
+  for(const r of ent.stats.filter(r=>r.kind===kind&&r.value!=null)){if(n<=0)break;const t=Math.min(r.value,n);r.value-=t;n-=t;}
+}
+function giveTo(ent,kind,n,label){
+  const r=ent.stats.find(r=>r.kind===kind);
+  if(r){r.value=(r.value==null?0:Number(r.value))+n;return;}
+  ent.stats.push({id:rid(),label:label||KIND_LABEL[kind],kind,value:n,hidden:false});
+}
+function openTransfer(from,to){
+  const src=findEnt(from.type,from.id);if(!src)return;
+  const items=transferable(src);
+  if(!items.length)return toast(`${src.name} has no known numbers to move`);
+  const v=V();
+  const dests=[...v.cities.filter(c=>c.id!==src.id).map(c=>({type:"city",id:c.id,name:c.name,ent:c})),...v.troops.filter(t=>t.id!==src.id).map(t=>({type:"troop",id:t.id,name:t.name+" (force)",ent:t}))]
+    .sort((a,b)=>pxDist(src,a.ent)-pxDist(src,b.ent));
+  const sel=to&&to.type!=="new"?to.type+":"+to.id:(to&&to.type==="new"?"new":"");
+  openModal(`<h3>Move troops from ${esc(src.name)}</h3>
+    <div class="ffield"><label>To</label><select id="xTo">
+      <option value="new"${sel==="new"?" selected":""}>➕ A new force${from.type==="city"?` leaving ${esc(src.name)}`:" (split off)"}</option>
+      ${dests.map(d=>`<option value="${d.type}:${d.id}"${sel===d.type+":"+d.id?" selected":""}>${esc(d.name)}</option>`).join("")}</select></div>
+    <div class="fgrid" id="xNewWrap" style="margin-top:10px"><div class="ffield"><label>New force name</label><input id="xNewName" maxlength="80" placeholder="e.g. Relief column"></div>
+      <div class="ffield"><label>Force type</label><select id="xType">${Object.entries(FORCE_TYPES).filter(([k,v])=>items.some(it=>v.kinds.includes(it.kind)&&typeForKind(it.kind))).map(([k,v])=>`<option value="${k}"${from.type==="troop"&&src.force_type===k?" selected":""}>${v.icon} ${v.label}</option>`).join("")}</select></div>
+      <div class="ffield" id="xSpeedW"><label>Speed stat (1–5)</label><select id="xSpeed">${[1,2,3,4,5].map(n=>`<option${n===(from.type==="troop"?src.speed||3:3)?" selected":""}>${n}</option>`).join("")}</select></div></div>
+    <div style="margin-top:12px">${items.map(it=>`<div class="xfer-row"><span>${esc(it.label)}</span><span class="have">of ${fmt(it.have)}</span><input type="number" min="0" max="${it.have}" data-k="${it.kind}" data-label="${esc(it.label)}" placeholder="0"></div>`).join("")}</div>
+    <div style="margin-top:6px;display:flex;gap:6px"><button class="mini-btn" id="xAll">All</button><button class="mini-btn" id="xHalf">Half</button><button class="mini-btn" id="xNone">None</button></div>
+    ${from.type==="troop"?`<label class="check" style="margin-top:10px"><input type="checkbox" id="xDisband"> Remove ${esc(src.name)} from the map if nothing is left</label>`:""}
+    <div class="cp-note" id="xInfo" style="margin-top:10px"></div>
+    <div class="modal-foot"><span class="err" id="xErr"></span><button class="mini-btn" onclick="closeModal()">Cancel</button><button class="mini-btn go" id="xGo">Move</button></div>`,true);
+  const inputs=[...document.querySelectorAll(".xfer-row input")];
+  // A force can only hold one type of unit, so limit the rows to what the destination force accepts.
+  const allowed=()=>{const v=$("xTo").value;if(v==="new")return FORCE_TYPES[$("xType").value]?.kinds||[];
+    const [t,id]=v.split(":");return t==="troop"?ftype(findEnt(t,id)).kinds:null;};
+  const upd=()=>{
+    const isNew=$("xTo").value==="new";$("xNewWrap").style.display=isNew?"":"none";
+    if(isNew)$("xSpeedW").style.visibility=FORCE_TYPES[$("xType").value]?.air?"":"hidden";
+    const al=allowed();
+    inputs.forEach(i=>{const ok=!al||al.includes(i.dataset.k);i.closest(".xfer-row").style.display=ok?"":"none";if(!ok)i.value="";});
+    let info="";
+    if(!isNew){const [t,id]=$("xTo").value.split(":");const d=findEnt(t,id);
+      const mv=inputs.filter(i=>+i.value>0).map(i=>({kind:i.dataset.k,label:i.dataset.label}));
+      info=`Travel: ${travelHtml(travel(src,d,from.type==="troop"?src:null))}`;
+      const unk=mv.filter(m=>{const r=d.stats.find(r=>r.kind===m.kind);return r&&(r.value==null||r.value==="");});
+      if(unk.length)info+=`<br><span style="color:var(--blood-bright)">${esc(d.name)}'s ${unk.map(u=>esc(KIND_LABEL[u.kind])).join(", ")} ${unk.length===1?"is":"are"} Unknown; ${unk.length===1?"it":"they"} will be set to just the number moved.</span>`;
+    }
+    $("xInfo").innerHTML=info;
+  };
+  inputs.forEach(i=>i.oninput=upd);$("xTo").onchange=upd;if($("xType"))$("xType").onchange=upd;
+  const vis=()=>inputs.filter(i=>i.closest(".xfer-row").style.display!=="none");
+  $("xAll").onclick=()=>{vis().forEach(i=>i.value=i.max);upd();};
+  $("xHalf").onclick=()=>{vis().forEach(i=>i.value=Math.floor(i.max/2));upd();};
+  $("xNone").onclick=()=>{inputs.forEach(i=>i.value="");upd();};
+  upd();
+  $("xGo").onclick=async()=>{
+    if($("xTo").value==="new"&&!$("xType").value)return $("xErr").textContent="Nothing here can form a force";
+    const moves=inputs.filter(i=>i.closest(".xfer-row").style.display!=="none").map(i=>({kind:i.dataset.k,label:i.dataset.label,n:Math.min(+i.max,Math.max(0,parseInt(i.value)||0))})).filter(m=>m.n>0);
+    if(!moves.length)return $("xErr").textContent="Enter how many to move";
+    const toV=$("xTo").value;let dest,isNew=false;
+    if(toV==="new"){isNew=true;
+      const off=from.type==="city"?{x:src.x+0.015,y:src.y+0.015}:{x:src.x+0.012,y:src.y};
+      dest={id:uid(),name:$("xNewName").value.trim()||(from.type==="city"?`${src.name} detachment`:`${src.name} (split)`),x:off.x,y:off.y,side_id:src.side_id,force_type:$("xType").value,speed:+$("xSpeed").value,status:from.type==="city"?"Marching":src.status||"",hidden:src.hidden,stats:[],notes:"",dm_notes:""};
+      V().troops.push(dest);
+    }else{const [t,id]=toV.split(":");dest=findEnt(t,id);}
+    moves.forEach(m=>{takeFrom(src,m.kind,m.n);giveTo(dest,m.kind,m.n,m.label);});
+    const what=moves.map(m=>`${fmt(m.n)} ${m.label}`).join(", ");
+    const payload={cities:[],troops:[],delete_troops:[],log:[`${isNew?(from.type==="city"?"Deployed":"Split off"):"Moved"} ${what} from ${src.name} ${isNew?"as":"to"} ${dest.name}`]};
+    [src,dest].forEach(x=>{(V().cities.includes(x)?payload.cities:payload.troops).push(x);});
+    if(from.type==="troop"&&$("xDisband")?.checked&&!UNIT_KINDS.some(k=>sumKind(src.stats,k).known>0)){
+      V().troops.splice(V().troops.indexOf(src),1);payload.troops=payload.troops.filter(x=>x!==src);payload.delete_troops.push(src.id);payload.log.push(`${src.name} merged in and left the map`);
+    }
+    closeModal();renderMarkers();
+    await commit(payload);
+    openSide(isNew?"troop":(V().cities.includes(dest)?"city":"troop"),dest.id);
+  };
+}
+async function stationIn(t,city,from){
+  const tr=travel(from,city,t);
+  const known=UNIT_KINDS.concat(["stormwardens","ration_store"]).map(k=>({k,x:sumKind(t.stats,k)})).filter(o=>o.x.present);
+  const wasUnknown=known.filter(o=>o.x.known>0&&city.stats.some(r=>r.kind===o.k&&(r.value==null||r.value===""))).map(o=>KIND_LABEL[o.k]);
+  known.forEach(o=>{if(o.x.known>0)giveTo(city,o.k,o.x.known,(t.stats.find(r=>r.kind===o.k)||{}).label);
+    else if(o.x.unknown.length&&!city.stats.some(r=>r.kind===o.k))city.stats.push({id:rid(),label:KIND_LABEL[o.k],kind:o.k,value:null,hidden:false});});
+  const unk=known.filter(o=>o.x.unknown.length).map(o=>KIND_LABEL[o.k]);
+  V().troops.splice(V().troops.indexOf(t),1);
+  if(SEL&&SEL.id===t.id)SEL={type:"city",id:city.id};
+  renderMarkers();
+  await commit({cities:[city],delete_troops:[t.id],log:[`${t.name} stationed in ${city.name}${tr?` (${fmtDays(tr.force)})`:""}${unk.length?`; unknown numbers not added: ${unk.join(", ")}`:""}`]});
+  if(unk.length)toast(`Some of ${t.name}'s numbers were Unknown, so they weren't added to ${city.name}`,4500);
+  else if(wasUnknown.length)toast(`${city.name}'s ${wasUnknown.join(", ")} was Unknown, so it now shows only ${t.name}'s numbers`,5000);
+  openSide("city",city.id);
+}
+
+/* ============================================================
+   Hypothetical mode (kept in this browser only)
+   ============================================================ */
+const hypoKey=()=>"wm_hypo_"+(S.map?.id||"");
+function enterHypo(){
+  if(!S.map)return;
+  let saved=null;try{saved=JSON.parse(lsGet(hypoKey())||"null");}catch(e){}
+  if(saved&&saved.rev===S.rev){H=saved;toast("Restored your hypothetical plan");}
+  else H={rev:S.rev,cities:clone(S.cities),troops:clone(S.troops),drawings:saved?.drawings||[]};
+  closeSide();renderAll();
+}
+function saveHypoLocal(){if(H)lsSet(hypoKey(),JSON.stringify(H));}
+function exitHypo(silent){if(!silent&&H)saveHypoLocal();H=null;if(TOOL==="pen"||TOOL==="arrow")TOOL="select";closeSide();renderAll();}
+$("btnHypo").onclick=()=>H?exitHypo():enterHypo();
+$("hypoExit").onclick=()=>exitHypo();
+$("hypoReset").onclick=()=>{if(!confirm("Throw away this plan (moves and drawings) and start again from the real map?"))return;lsSet(hypoKey(),null);H={rev:S.rev,cities:clone(S.cities),troops:clone(S.troops),drawings:[]};closeSide();renderAll();};
+$("hypoApply").onclick=async()=>{
+  const diff=(real,hyp)=>{const byId=Object.fromEntries(real.map(x=>[x.id,JSON.stringify(x)]));
+    return{changed:hyp.filter(x=>byId[x.id]!==JSON.stringify(x)),deleted:real.filter(x=>!hyp.some(h=>h.id===x.id)).map(x=>x.id)};};
+  const c=diff(S.cities,H.cities),t=diff(S.troops,H.troops);
+  const n=c.changed.length+c.deleted.length+t.changed.length+t.deleted.length;
+  if(!n)return toast("Nothing in the plan differs from the real map");
+  if(H.rev!==S.rev&&!confirm("The real map changed since you started this plan. Applying it will overwrite those cities and forces with your plan's version. Continue?"))return;
+  if(!confirm(`Apply ${n} change${n===1?"":"s"} to the real map? Players will see them. Drawings stay in the plan only.`))return;
+  const plan=H;H=null;
+  const ok=await (async()=>{saving++;try{await api("commit",{map_id:S.map.id,cities:c.changed.map(x=>({...x,map_id:S.map.id})),troops:t.changed.map(x=>({...x,map_id:S.map.id})),delete_cities:c.deleted,delete_troops:t.deleted,log:[`Applied a hypothetical plan (${n} change${n===1?"":"s"})`]});return true;}catch(e){toast("Not applied: "+e.message,5000);return false;}finally{saving--;}})();
+  if(!ok){H=plan;renderAll();return;}
+  lsSet(hypoKey(),null);toast("Plan applied");await loadState();renderAll();
+};
+
+/* ============================================================
+   Player view (DM)
+   ============================================================ */
+$("btnPreview").onclick=async()=>{PREVIEW=!PREVIEW;if(H)exitHypo(true);closeSide();if(TOOL!=="measure")TOOL="select";await loadState();renderAll();};
+$("previewExit").onclick=()=>$("btnPreview").onclick();
+
+/* ============================================================
+   Forces overview
+   ============================================================ */
+$("btnForces").onclick=()=>{
+  const v=V();const groups=[...S.sides.map(s=>({id:s.id,name:s.name,color:s.color})),{id:null,name:"Unaligned",color:"#8a8a8a"}];
+  const html=groups.map(g=>{
+    const cs=v.cities.filter(c=>(c.side_id||null)===g.id),ts=v.troops.filter(t=>(t.side_id||null)===g.id);
+    if(!cs.length&&!ts.length)return"";
+    let total=0,partial=false,units={};let prod=0,store=0,prodU=false,storeU=false;
+    const rank=[];
+    cs.concat(ts).forEach(x=>{const c=combat(x.stats);total+=c.total;if(c.unknown.length)partial=true;
+      UNIT_KINDS.forEach(k=>{units[k]=(units[k]||0)+c.k[k].known;});
+      if(c.rations){if(c.rations.prod!=null)prod+=c.rations.prod;else if(c.rations.prodUnknown)prodU=true;if(c.rations.store!=null)store+=c.rations.store;else if(c.rations.storeUnknown)storeU=true;}
+      if(c.hasUnits&&c.total>0)rank.push({x,cp:c.total,partial:c.unknown.length>0,type:cs.includes(x)?"city":"troop"});});
+    rank.sort((a,b)=>b.cp-a.cp);
+    return `<div class="side-card" style="--sc:${g.color}"><h4>${esc(g.name)} <span>${fmt(total)}${partial?"+":""} CP</span></h4>
+      <div class="grid"><div>Cities held: <b>${cs.length}</b></div><div>Forces in the field: <b>${ts.length}</b></div>
+      ${UNIT_KINDS.filter(k=>units[k]).map(k=>`<div>${KIND_LABEL[k]}: <b>${fmt(units[k])}</b></div>`).join("")}
+      ${prod||prodU?`<div>Rations made: <b>${fmt(prod)}${prodU?"+":""}/day</b></div>`:""}${store||storeU?`<div>Rations stored: <b>${fmt(store)}${storeU?"+":""}</b></div>`:""}</div>
+      ${partial?'<div class="cp-warn">Some numbers are Unknown, so this total is partial.</div>':""}
+      <div class="list">${rank.slice(0,12).map(r=>`<button data-t="${r.type}" data-id="${r.x.id}"><span>${r.type==="troop"?"⚔ ":""}${esc(r.x.name)}</span><span>${fmt(r.cp)}${r.partial?"+":""}</span></button>`).join("")}</div></div>`;
+  }).join("");
+  openModal(`<h3>Forces${H?" (hypothetical)":""}</h3><p class="sub">Combat power in infantry-equivalents. A + means some numbers are Unknown and left out.</p>${html||'<div class="cp-note">Nothing on this map yet.</div>'}<div class="modal-foot"><button class="mini-btn" onclick="closeModal()">Close</button></div>`,true);
+  document.querySelectorAll(".side-card .list button").forEach(b=>b.onclick=()=>{const e=findEnt(b.dataset.t,b.dataset.id);closeModal();if(e){flyTo(e);openSide(b.dataset.t,e.id);}});
+};
+
+/* ============================================================
+   DM: sides, maps, rules, log, export
+   ============================================================ */
+$("btnSides").onclick=()=>{
+  const sides=clone(S.sides);
+  const draw=()=>{
+    openModal(`<h3>Sides</h3><p class="sub">Each side's default rows are added (as Unknown) to new cities of that side.</p>
+      ${sides.map((s,i)=>`<div class="side-card" style="--sc:${s.color}" data-i="${i}">
+        <div style="display:grid;grid-template-columns:1fr 60px auto;gap:8px;align-items:center">
+          <input class="inp" data-f="name" value="${esc(s.name)}" maxlength="60"><input type="color" data-f="color" value="${s.color}" style="width:60px;height:34px;background:none;border:1px solid var(--edge);border-radius:4px">
+          <button class="mini-btn danger" data-f="del">Delete</button></div>
+        <div class="sec-h" style="margin-top:8px">Default city info</div>
+        ${(s.template||[]).map((r,j)=>`<div class="tpl-row"><input class="inp" data-t="${j}" data-tf="label" value="${esc(r.label)}"><select class="inp" data-t="${j}" data-tf="kind">${KINDS.map(([k,l])=>`<option value="${k}"${k===r.kind?" selected":""}>${l}</option>`).join("")}</select><button class="xbtn" data-t="${j}" data-tf="del">×</button></div>`).join("")}
+        <button class="mini-btn" data-f="addrow" style="margin-top:6px">+ Row</button></div>`).join("")}
+      <button class="mini-btn" id="sdAdd">+ New side</button>
+      <div class="modal-foot"><span class="err" id="sdErr"></span><button class="mini-btn" onclick="closeModal()">Cancel</button><button class="mini-btn go" id="sdSave">Save sides</button></div>`,true);
+    document.querySelectorAll("#modal .side-card").forEach(card=>{const s=sides[+card.dataset.i];
+      card.querySelector('[data-f="name"]').oninput=e=>s.name=e.target.value;
+      card.querySelector('[data-f="color"]').oninput=e=>{s.color=e.target.value;card.style.setProperty("--sc",s.color);};
+      card.querySelector('[data-f="del"]').onclick=()=>{if(confirm(`Delete ${s.name}? Its cities and forces become Unaligned.`)){s._del=true;card.style.display="none";}};
+      card.querySelector('[data-f="addrow"]').onclick=()=>{s.template=s.template||[];s.template.push({label:"",kind:"other",value:null,hidden:false});draw();};
+      card.querySelectorAll("[data-tf]").forEach(el=>{const j=+el.dataset.t;
+        if(el.dataset.tf==="del")el.onclick=()=>{s.template.splice(j,1);draw();};
+        else el.oninput=el.onchange=()=>{s.template[j][el.dataset.tf]=el.value;};});
+    });
+    $("sdAdd").onclick=()=>{sides.push({name:"New side",color:"#7a7a7a",template:[],sort_order:sides.length});draw();};
+    $("sdSave").onclick=async()=>{
+      try{for(const [i,s] of sides.entries()){
+          if(s._del){if(s.id)await api("delete_side",{side_id:s.id});continue;}
+          s.template=(s.template||[]).filter(r=>r.label.trim()).map(r=>({...r,id:r.id||rid(),value:null}));
+          await api("save_side",{side:{...s,sort_order:i}});}
+        closeModal();toast("Sides saved");await loadState();}
+      catch(e){$("sdErr").textContent=e.message;}
+    };
+  };
+  draw();
+};
+$("btnMaps").onclick=()=>{
+  openModal(`<h3>Maps</h3><p class="sub">Each map has its own cities, forces, scale and mountains. Sides and rules are shared. The default map opens first for everyone.</p>
+    ${S.maps.map(m=>`<div class="lrow"><input class="inp" data-id="${m.id}" value="${esc(m.name)}"><span style="display:flex;gap:6px">${m.is_default?'<span class="tag">Default</span>':`<button class="mini-btn" data-def="${m.id}">Make default</button>`}<button class="mini-btn" data-open="${m.id}">Open</button><label class="mini-btn" style="cursor:pointer">${m.id===S.map?.id&&!S.map.image_path?"Add image":"Replace image"}<input type="file" accept="image/jpeg,image/png,image/webp" data-img="${m.id}" hidden></label><button class="mini-btn danger" data-del="${m.id}">Delete</button></span></div>`).join("")}
+    <div class="sec-h" style="margin-top:16px">Upload a new map</div>
+    <div class="fgrid"><div class="ffield"><label>Name</label><input id="nmName" placeholder="e.g. Sovereign, Act 3"></div><div class="ffield"><label>Image (JPG, PNG or WebP)</label><input id="nmFile" type="file" accept="image/jpeg,image/png,image/webp"></div></div>
+    <div class="modal-foot"><span class="err" id="mpErr"></span><button class="mini-btn" onclick="closeModal()">Close</button><button class="mini-btn go" id="nmGo">Upload</button></div>`);
+  document.querySelectorAll("#modal .lrow input").forEach(i=>i.onchange=async()=>{try{await api("save_map",{map:{id:i.dataset.id,name:i.value}});await loadState();}catch(e){toast(e.message);}});
+  document.querySelectorAll("[data-def]").forEach(b=>b.onclick=async()=>{await api("save_map",{map:{id:b.dataset.def,is_default:true}});await loadState();$("btnMaps").onclick();});
+  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{closeModal();closeSide();loadState(b.dataset.open);});
+  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{const m=S.maps.find(x=>x.id===b.dataset.del);
+    if(prompt(`This deletes "${m.name}" with every city and force on it. Type the map's name to confirm.`)!==m.name)return;
+    try{await api("delete_map",{map_id:m.id});closeModal();closeSide();await loadState(null);}catch(e){toast(e.message);}});
+  // Cities, forces and the scale are stored as fractions of the image, so a replacement image of the same map keeps them in place.
+  document.querySelectorAll("[data-img]").forEach(inp=>inp.onchange=async()=>{
+    const f=inp.files[0];if(!f)return;$("mpErr").textContent="Uploading…";
+    try{const u=await uploadImage(f);await api("save_map",{map:{id:inp.dataset.img,image_path:u.path,img_w:u.w,img_h:u.h}});
+      closeModal();toast("Image uploaded");closeSide();await loadState(inp.dataset.img);}
+    catch(e){$("mpErr").textContent=e.message;}
+  });
+  $("nmGo").onclick=async()=>{
+    const f=$("nmFile").files[0];if(!f)return $("mpErr").textContent="Choose an image";
+    $("nmGo").disabled=true;$("mpErr").textContent="Uploading…";
+    try{
+      const u=await uploadImage(f);
+      const r=await api("save_map",{map:{name:$("nmName").value.trim()||f.name.replace(/\.[^.]+$/,""),image_path:u.path,img_w:u.w,img_h:u.h}});
+      closeModal();toast("Map uploaded. Set its scale next.");closeSide();await loadState(r.id);
+    }catch(e){$("mpErr").textContent=e.message;$("nmGo").disabled=false;}
+  };
+};
+async function uploadImage(f){
+  if(f.size>25*1024*1024)throw new Error("That image is over 25 MB");
+  const dims=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res({w:im.naturalWidth,h:im.naturalHeight});im.onerror=()=>rej(new Error("That file isn't a readable image"));im.src=URL.createObjectURL(f);});
+  const up=await api("upload_url",{filename:f.name});
+  const put=await fetch(`${STORAGE_URL}/object/upload/sign/wm-maps/${up.path}?token=${encodeURIComponent(up.token)}`,{method:"PUT",headers:{"Content-Type":f.type||"image/jpeg","x-upsert":"false"},body:f});
+  if(!put.ok)throw new Error("Upload failed ("+put.status+")");
+  return{path:up.path,...dims};
+}
+$("btnRules").onclick=()=>{
+  const r=RULES;const num=(k,step="any")=>`<input type="number" step="${step}" min="0" data-r="${k}" value="${r[k]??""}" placeholder="not set">`;
+  openModal(`<h3>Rules</h3><p class="sub">Shared by every map. Combat power is in infantry-equivalents. Air forces take (scale days) × ${esc(String(r.base_speed||3))} ÷ speed.</p>
+    <div class="rules-grid">
+      <div class="h">Combat power, per unit</div>
+      <span>Rider, standard or rare signet</span>${num("rider")}
+      <span>Rider, extraordinary signet</span>${num("extraordinary")}
+      <span>Rider, golden signet</span>${num("golden")}
+      <span>Flier</span>${num("flier")}<span>Infantry</span>${num("infantry")}<span>Major</span>${num("major")}
+      <div class="h">Bonuses</div>
+      <span>Stormwarden combat multiplier</span>${num("storm_mult")}
+      <span>Stormwardens stack (each one multiplies again)</span><select data-r="storm_stack"><option value="false"${!r.storm_stack?" selected":""}>No, flat if any present</option><option value="true"${r.storm_stack?" selected":""}>Yes, per Stormwarden</option></select>
+      <span>Empress card ration multiplier</span>${num("empress_mult")}
+      <span>Empress card bonus stacks</span><select data-r="empress_stack"><option value="false"${!r.empress_stack?" selected":""}>No, on/off</option><option value="true"${r.empress_stack?" selected":""}>Yes, per card</option></select>
+      <div class="h">Movement</div>
+      <span>Speed stat that matches each map's scale</span>${num("base_speed")}
+      <span>Ground units take this many times the air time (flat ground)</span>${num("ground_speed")}
+      <span>Mountains slow ground units by</span>${num("mountain_mult")}
+    </div>
+    <div class="modal-foot"><span class="err" id="ruErr"></span><button class="mini-btn" onclick="closeModal()">Cancel</button><button class="mini-btn go" id="ruSave">Save rules</button></div>`);
+  $("ruSave").onclick=async()=>{
+    const out={};document.querySelectorAll("[data-r]").forEach(el=>{const k=el.dataset.r;
+      if(el.tagName==="SELECT")out[k]=el.value==="true"?true:el.value==="false"?false:el.value;
+      else if(el.value!=="")out[k]=parseFloat(el.value);});
+    try{await api("save_rules",{rules:out});closeModal();toast("Rules saved");await loadState();}catch(e){$("ruErr").textContent=e.message;}
+  };
+};
+$("btnLog").onclick=()=>{
+  openModal(`<h3>Change log: ${esc(S.map?.name||"")}</h3>
+    <div class="log-list">${S.log.length?S.log.map(l=>`<div><time>${new Date(l.at).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</time>${esc(l.body)}</div>`).join(""):'<div class="cp-note">Nothing yet.</div>'}</div>
+    <div class="modal-foot"><button class="mini-btn danger" id="lgClear">Clear log</button><button class="mini-btn" onclick="closeModal()">Close</button></div>`,true);
+  $("lgClear").onclick=async()=>{if(!confirm("Clear this map's log?"))return;await api("clear_log",{map_id:S.map.id});closeModal();loadState();};
+};
+$("btnExport").onclick=async()=>{
+  try{const d=await api("export_all");const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"}));
+    a.download=`warmap-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();}
+  catch(e){toast(e.message);}
+};
+
+/* ============================================================
+   Modal helpers
+   ============================================================ */
+function openModal(html,wide){$("modal").innerHTML=html;$("modal").classList.toggle("wide",!!wide);$("modalBg").classList.add("open");}
+function closeModal(){$("modalBg").classList.remove("open");if(TOOL==="scale")renderOverlay();}
+$("modalBg").addEventListener("pointerdown",e=>{if(e.target===$("modalBg"))closeModal();});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){if($("modalBg").classList.contains("open"))closeModal();else if($("dropMenu")){closeDropMenu();renderMarkers();}else if(TOOL!=="select")setTool("select");else closeSide();}
+});
+window.addEventListener("beforeunload",e=>{if(TERRAIN_DIRTY){e.preventDefault();e.returnValue="";}});
+
+boot();
+</script>
+</body>
+</html>
