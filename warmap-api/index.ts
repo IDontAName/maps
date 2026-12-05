@@ -51,7 +51,22 @@ function cleanTroop(t: any) {
   return { map_id: t.map_id, name: str(t.name, 80) || "Unnamed force", x: num01(t.x), y: num01(t.y), side_id: t.side_id || null,
     force_type: ["dragon", "flier", "ground"].includes(t.force_type) ? t.force_type : "ground",
     speed: Math.max(1, Math.min(5, parseInt(t.speed) || 3)),
+    order: cleanOrder(t.order),
     status: str(t.status, 60), hidden: !!t.hidden, stats: cleanStats(t.stats), notes: str(t.notes, 8000), dm_notes: str(t.dm_notes, 8000),
+    updated_at: new Date().toISOString() };
+}
+const pt = (p: any) => ({ x: num01(p?.x), y: num01(p?.y) });
+function cleanOrder(o: any) {
+  if (!o || typeof o !== "object") return null;
+  const days = Number(o.days);
+  return { from: pt(o.from), to: pt(o.to), pts: Array.isArray(o.pts) ? o.pts.slice(0, 400).map(pt) : [], days: Number.isFinite(days) && days > 0 ? days : 1,
+    depart: cleanDate(o.depart) ?? "0610-09-22", dest_city: o.dest_city ? str(o.dest_city, 64) : null, route: str(o.route, 60) };
+}
+const TAGS_MAX = 20;
+function cleanPerson(x: any) {
+  return { map_id: x.map_id, name: str(x.name, 80) || "Unnamed", side_id: x.side_id || null,
+    tags: Array.isArray(x.tags) ? x.tags.slice(0, TAGS_MAX).map((t: unknown) => str(t, 40)).filter(Boolean) : [],
+    city_id: x.city_id || null, troop_id: x.troop_id || null, hidden: !!x.hidden, notes: str(x.notes, 8000), dm_notes: str(x.dm_notes, 8000),
     updated_at: new Date().toISOString() };
 }
 function cleanScale(s: any) {
@@ -60,11 +75,19 @@ function cleanScale(s: any) {
   return { ax: num01(s.ax), ay: num01(s.ay), bx: num01(s.bx), by: num01(s.by), days: Number.isFinite(days) && days > 0 ? days : 1,
     from: str(s.from, 60), to: str(s.to, 60) };
 }
+const B64 = /^[A-Za-z0-9+/=]*$/;
 function cleanTerrain(t: any) {
-  const cols = parseInt(t?.cols), rows = parseInt(t?.rows), data = String(t?.data ?? "");
-  if (!(cols > 0 && cols <= 600 && rows > 0 && rows <= 600) || data.length > 70000 || !/^[A-Za-z0-9+/=]*$/.test(data)) return {};
-  return { cols, rows, data };
+  const cols = parseInt(t?.cols), rows = parseInt(t?.rows), data = String(t?.data ?? ""), blocked = String(t?.blocked ?? "");
+  if (!(cols > 0 && cols <= 600 && rows > 0 && rows <= 600) || data.length > 70000 || blocked.length > 70000 || !B64.test(data) || !B64.test(blocked)) return {};
+  return { cols, rows, data, blocked };
 }
+// Rivers: up to 200 polylines of up to 2000 points each, as [x, y] pairs in 0..1.
+function cleanRivers(r: any) {
+  if (!Array.isArray(r)) return [];
+  return r.slice(0, 200).map((line: any) => Array.isArray(line) ? line.slice(0, 2000).map((pt: any) => [num01(pt?.[0]), num01(pt?.[1])]) : [])
+    .filter((l: any[]) => l.length > 1);
+}
+function cleanDate(d: unknown) { const s = String(d ?? ""); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null; }
 // Combat and movement rules, editable by the DM. Numbers only; anything else falls back to the defaults on the page.
 function cleanRules(r: any) {
   const out: Record<string, unknown> = {};
@@ -78,6 +101,26 @@ function cleanRules(r: any) {
   return out;
 }
 
+// Very rough combat power for forces players only see as an estimate (same math as the page, known numbers only).
+function roughCp(stats: any[], people: any[], rules: any) {
+  const R = { rider: 250, extraordinary: 1000, golden: 5000, flier: 50, infantry: 1, major: 9000, storm_mult: 1.1, ...rules };
+  const sum = (k: string) => (stats ?? []).filter((r) => r.kind === k && typeof r.value === "number").reduce((a, r) => a + r.value, 0);
+  const e = sum("extraordinary"), g = sum("golden"), m = sum("majors");
+  let cp = Math.max(0, sum("riders") - e - g) * R.rider + e * R.extraordinary + g * R.golden + Math.max(0, sum("fliers") - m) * R.flier + m * R.major + sum("infantry") * R.infantry;
+  let storm = sum("stormwardens");
+  for (const p of people) {
+    const t = new Set((p.tags ?? []).map((x: string) => x.toLowerCase()));
+    const ex = t.has("extraordinary"), go = t.has("golden one") || t.has("golden");
+    if (ex || go) cp += (ex ? R.extraordinary : 0) + (go ? R.golden : 0); else if (t.has("rider")) cp += R.rider;
+    if (t.has("major")) cp += R.major; else if (t.has("flier")) cp += R.flier;
+    if (t.has("infantry")) cp += R.infantry;
+    if (t.has("stormwarden")) storm++;
+  }
+  if (storm > 0) cp *= R.storm_mult;
+  if (cp <= 0) return null;
+  const mag = Math.pow(10, Math.floor(Math.log10(cp)));
+  return Math.round(cp / mag) * mag;
+}
 // Players never receive hidden cities, hidden forces, hidden info rows, or DM notes.
 function maskCity(c: any) { const { dm_notes, ...rest } = c; return { ...rest, stats: (c.stats ?? []).filter((r: any) => !r.hidden) }; }
 
@@ -96,6 +139,10 @@ async function log(map_id: string | null, lines: unknown) {
   if (arr.length) await admin.from("wm_log").insert(arr.map((body) => ({ map_id, body })));
 }
 
+async function getCalendar() {
+  const { data } = await admin.from("wm_meta").select("value").eq("key", "calendar").maybeSingle();
+  return (data as any)?.value ?? { date: "0610-09-22" };
+}
 async function getRules() {
   const { data } = await admin.from("wm_meta").select("value").eq("key", "rules").maybeSingle();
   return (data as any)?.value ?? {};
@@ -104,13 +151,16 @@ async function stateFor(mapId: string | null, asDm: boolean) {
   const { data: maps } = await admin.from("wm_maps").select("*").order("sort_order").order("created_at");
   const list = (maps ?? []) as any[];
   const map = list.find((m) => m.id === mapId) ?? list.find((m) => m.is_default) ?? list[0] ?? null;
-  const [sidesR, citiesR, troopsR, rev, rules] = await Promise.all([
+  const [sidesR, citiesR, troopsR, rev, rules, calendar, peopleR] = await Promise.all([
     admin.from("wm_sides").select("*").order("sort_order").order("created_at"),
     map ? admin.from("wm_cities").select("*").eq("map_id", map.id) : Promise.resolve({ data: [] }),
     map ? admin.from("wm_troops").select("*").eq("map_id", map.id) : Promise.resolve({ data: [] }),
     getRev(),
     getRules(),
+    getCalendar(),
+    map ? admin.from("wm_people").select("*").eq("map_id", map.id).order("name") : Promise.resolve({ data: [] }),
   ]);
+  let people = (peopleR as any).data ?? [];
   let cities = (citiesR as any).data ?? [];
   let troops = (troopsR as any).data ?? [];
   let logRows: any[] = [];
@@ -119,13 +169,34 @@ async function stateFor(mapId: string | null, asDm: boolean) {
     logRows = data ?? [];
   }
   if (!asDm) {
+    const sides: Record<string, any> = {};
+    (sidesR.data ?? []).forEach((s: any) => { sides[s.id] = s; });
+    const forcesMode = (sid: string | null) => (sid && sides[sid]?.player_forces) || "exact";
+    const peopleOk = (sid: string | null) => !sid || sides[sid]?.player_people !== false;
     cities = cities.filter((c: any) => !c.hidden).map(maskCity);
-    troops = troops.filter((t: any) => !t.hidden).map(maskCity);
+    const cityIds = new Set(cities.map((c: any) => c.id));
+    const out: any[] = [];
+    for (const t of troops) {
+      if (t.hidden) continue;
+      const mode = forcesMode(t.side_id);
+      if (mode === "hidden") continue;
+      if (mode === "estimate") {
+        const sideName = sides[t.side_id]?.name ?? "Unknown";
+        out.push({ id: t.id, map_id: t.map_id, side_id: t.side_id, x: t.x, y: t.y, force_type: t.force_type, speed: null, name: `${sideName} force`,
+          status: "", hidden: false, stats: [], notes: "", order: null, estimate: roughCp(t.stats, people.filter((p: any) => p.troop_id === t.id), rules) });
+        continue;
+      }
+      out.push(maskCity(t));
+    }
+    const exactTroops = new Set(out.filter((t) => t.estimate === undefined).map((t) => t.id));
+    troops = out;
+    people = people.filter((p: any) => !p.hidden && peopleOk(p.side_id) && (p.city_id ? cityIds.has(p.city_id) : p.troop_id ? exactTroops.has(p.troop_id) : true))
+      .map(({ dm_notes, ...rest }: any) => rest);
   }
   return {
     maps: list.map((m) => ({ id: m.id, name: m.name, is_default: m.is_default })),
     map: map ? { ...map, image_url: await signedUrl(map.image_path) } : null,
-    sides: sidesR.data ?? [], cities, troops, log: logRows, rev, rules,
+    sides: sidesR.data ?? [], cities, troops, log: logRows, rev, rules, calendar, people,
   };
 }
 
@@ -165,6 +236,7 @@ Deno.serve(async (req) => {
       if ("img_h" in m) row.img_h = Math.max(1, parseInt(m.img_h) || 1);
       if ("scale" in m) row.scale = cleanScale(m.scale);
       if ("terrain" in m) row.terrain = cleanTerrain(m.terrain);
+      if ("rivers" in m) row.rivers = cleanRivers(m.rivers);
       if (m.is_default) { await admin.from("wm_maps").update({ is_default: false }).neq("id", m.id ?? "00000000-0000-0000-0000-000000000000"); row.is_default = true; }
       let id = m.id;
       if (id) {
@@ -191,7 +263,8 @@ Deno.serve(async (req) => {
     }
     if (action === "save_side") {
       const s = p.side ?? {};
-      const row = { name: str(s.name, 60) || "New side", color: cleanColor(s.color), template: cleanStats(s.template), sort_order: parseInt(s.sort_order) || 0 };
+      const row = { name: str(s.name, 60) || "New side", color: cleanColor(s.color), template: cleanStats(s.template), sort_order: parseInt(s.sort_order) || 0,
+        player_people: s.player_people !== false, player_forces: ["exact", "estimate", "hidden"].includes(s.player_forces) ? s.player_forces : "exact" };
       const q = s.id ? admin.from("wm_sides").update(row).eq("id", s.id).select("id").single() : admin.from("wm_sides").insert(row).select("id").single();
       const { data, error } = await q;
       if (error) return json({ error: error.message }, 400);
@@ -210,7 +283,7 @@ Deno.serve(async (req) => {
       for (const c of (p.cities ?? []).slice(0, 300)) {
         const row = cleanCity(c);
         if (c.id && !String(c.id).startsWith("tmp_")) {
-          const { error } = await admin.from("wm_cities").update(row).eq("id", c.id);
+          const { error } = await admin.from("wm_cities").upsert({ id: c.id, ...row }, { onConflict: "id" });
           if (error) return json({ error: error.message }, 400);
         } else {
           const { data, error } = await admin.from("wm_cities").insert(row).select("id").single();
@@ -221,7 +294,7 @@ Deno.serve(async (req) => {
       for (const t of (p.troops ?? []).slice(0, 300)) {
         const row = cleanTroop(t);
         if (t.id && !String(t.id).startsWith("tmp_")) {
-          const { error } = await admin.from("wm_troops").update(row).eq("id", t.id);
+          const { error } = await admin.from("wm_troops").upsert({ id: t.id, ...row }, { onConflict: "id" });
           if (error) return json({ error: error.message }, 400);
         } else {
           const { data, error } = await admin.from("wm_troops").insert(row).select("id").single();
@@ -229,13 +302,40 @@ Deno.serve(async (req) => {
           if (t.id) ids[t.id] = (data as any).id;
         }
       }
+      const fix = (v: any) => (v && ids[v]) || v || null;
+      for (const x of (p.people ?? []).slice(0, 500)) {
+        const row = cleanPerson({ ...x, map_id: p.map_id, city_id: fix(x.city_id), troop_id: fix(x.troop_id) });
+        if (x.id && !String(x.id).startsWith("tmp_")) {
+          const { error } = await admin.from("wm_people").upsert({ id: x.id, ...row }, { onConflict: "id" });
+          if (error) return json({ error: error.message }, 400);
+        } else {
+          const { data, error } = await admin.from("wm_people").insert(row).select("id").single();
+          if (error) return json({ error: error.message }, 400);
+          if (x.id) ids[x.id] = (data as any).id;
+        }
+      }
+      const delP = (p.delete_people ?? []).filter((x: string) => x && !x.startsWith("tmp_"));
+      if (delP.length) await admin.from("wm_people").delete().in("id", delP);
       const delC = (p.delete_cities ?? []).filter((x: string) => x && !x.startsWith("tmp_"));
       const delT = (p.delete_troops ?? []).filter((x: string) => x && !x.startsWith("tmp_"));
       if (delC.length) await admin.from("wm_cities").delete().in("id", delC);
       if (delT.length) await admin.from("wm_troops").delete().in("id", delT);
+      if (p.date) {
+        const date = cleanDate(p.date);
+        if (date) await admin.from("wm_meta").upsert({ key: "calendar", value: { date }, updated_at: new Date().toISOString() }, { onConflict: "key" });
+      }
       await log(p.map_id ?? null, p.log ?? []);
       await bump();
       return json({ ok: true, ids });
+    }
+    if (action === "set_date") {
+      const date = cleanDate(p.date);
+      if (!date) return json({ error: "Bad date" }, 400);
+      const { error } = await admin.from("wm_meta").upsert({ key: "calendar", value: { date }, updated_at: new Date().toISOString() }, { onConflict: "key" });
+      if (error) return json({ error: error.message }, 400);
+      if (p.log) await log(p.map_id ?? null, p.log);
+      await bump();
+      return json({ ok: true });
     }
     if (action === "save_rules") {
       const { error } = await admin.from("wm_meta").upsert({ key: "rules", value: cleanRules(p.rules), updated_at: new Date().toISOString() }, { onConflict: "key" });
@@ -248,11 +348,11 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
     if (action === "export_all") {
-      const [maps, sides, cities, troops, logR] = await Promise.all([
+      const [maps, sides, cities, troops, logR, people] = await Promise.all([
         admin.from("wm_maps").select("*"), admin.from("wm_sides").select("*"), admin.from("wm_cities").select("*"),
-        admin.from("wm_troops").select("*"), admin.from("wm_log").select("*").order("at"),
+        admin.from("wm_troops").select("*"), admin.from("wm_log").select("*").order("at"), admin.from("wm_people").select("*"),
       ]);
-      return json({ exported_at: new Date().toISOString(), maps: maps.data, sides: sides.data, cities: cities.data, troops: troops.data, log: logR.data });
+      return json({ exported_at: new Date().toISOString(), maps: maps.data, sides: sides.data, cities: cities.data, troops: troops.data, people: people.data, log: logR.data });
     }
     return json({ error: "Unknown action: " + action }, 400);
   } catch (e) {

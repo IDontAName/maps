@@ -54,6 +54,7 @@ input,select,textarea{font-family:inherit}
 .badge-dm{display:inline-block;margin-left:5px;font-size:.52rem;letter-spacing:.12em;text-transform:uppercase;background:var(--blood);color:#fff;padding:2px 5px;border-radius:3px;font-family:'Cinzel',serif;vertical-align:middle}
 .topbtn{font-size:.64rem;text-transform:uppercase;letter-spacing:.09em;font-family:'Cinzel',serif;color:var(--txt-dim);border:1px solid var(--edge);padding:6px 11px;border-radius:var(--rad);white-space:nowrap}
 .topbtn:hover{color:var(--parch);border-color:var(--gold-dim)}
+.cal-date{color:var(--gold);border-color:var(--gold-dim)}
 .topbtn.on{color:#1a1510;background:var(--gold);border-color:var(--gold)}
 .topbtn.hypo-on{color:#0b1420;background:var(--hypo);border-color:var(--hypo)}
 select.topbtn{background:var(--ink2);padding:5px 8px}
@@ -131,11 +132,15 @@ input.side-name:hover,input.side-name:focus{border-color:var(--edge2);outline:no
 .srow .v.unknown{color:var(--txt-faint);font-style:italic;font-family:'EB Garamond',serif;font-weight:400}
 .srow.hidrow .k::after{content:" (hidden)";color:var(--blood-bright);font-size:.75rem;font-style:italic}
 .erow{display:grid;grid-template-columns:1fr 92px 26px;gap:5px;align-items:center;padding:5px 0;border-bottom:1px dotted var(--edge)}
+.kf-plus{font-size:.72rem;color:var(--gold);font-style:italic;white-space:nowrap;margin-left:4px}
 .erow .lab{width:100%;padding:4px 6px;background:transparent;border:1px solid transparent;border-radius:var(--rad);color:var(--parch);font-size:.93rem}
 .erow .lab:hover,.erow .lab:focus{border-color:var(--edge2);outline:none;background:var(--ink)}
 .erow .val{width:100%;padding:4px 6px;background:var(--ink);border:1px solid var(--edge);border-radius:var(--rad);color:var(--parch);font-size:.93rem;text-align:right;font-family:'Cinzel',serif}
 .erow .val::placeholder{color:var(--txt-faint);font-style:italic;font-family:'EB Garamond',serif}
 .erow .meta{grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:.74rem;color:var(--txt-faint)}
+.chip{font-size:.72rem;padding:4px 10px;border:1px solid var(--edge);border-radius:20px;color:var(--txt-dim);background:var(--ink)}
+.chip:hover{border-color:var(--gold-dim);color:var(--parch)}
+.chip.on{background:var(--gold);border-color:var(--gold);color:#1a1510}
 .erow .meta select{padding:1px 4px;background:var(--ink);border:1px solid var(--edge);border-radius:3px;color:var(--txt-dim);font-size:.74rem}
 .erow .meta label{display:flex;gap:3px;align-items:center;cursor:pointer}
 .erow .meta .unk{margin-left:auto}
@@ -245,8 +250,10 @@ textarea.notes.dm{border-color:rgba(158,43,43,.5)}
     <div class="brand"><h1>War Map</h1></div>
     <select class="topbtn" id="mapSel" aria-label="Map"></select>
     <div class="topbar-right">
+      <span id="calBox" style="display:none;gap:4px;align-items:center"></span>
       <span class="whoami" id="whoami"></span>
       <button class="topbtn" id="btnForces" title="Combat power and holdings by side">Forces</button>
+      <button class="topbtn" id="btnPeople" title="Every key figure and where they are">People</button>
       <button class="topbtn" id="btnHypo" title="Plan moves without changing the real map">Hypothetical</button>
       <span id="dmTools" style="display:none;gap:6px;flex-wrap:wrap;align-items:center">
         <button class="topbtn" id="btnPreview" title="See the map exactly as players do">Player view</button>
@@ -311,13 +318,13 @@ const MOVABLE_KINDS=["riders","extraordinary","golden","fliers","infantry","majo
 const RULE_DEFAULTS={
   rider:250, extraordinary:1000, golden:5000, flier:50, infantry:1, major:9000,
   storm_mult:1.1, storm_stack:false, empress_mult:3, empress_stack:false,
-  mountain_mult:5, base_speed:3, ground_speed:5
+  mountain_mult:5, base_speed:3, ground_speed:5, river_days:1
 };
 // Forces are one type only (no mixed forces). Speed stat 1-5 applies to air forces; the map scale is for speed 3.
 const FORCE_TYPES={
-  dragon:{label:"Dragon riders",icon:"🐉",air:true,kinds:["riders","extraordinary","golden","stormwardens","ration_store","other"]},
-  flier:{label:"Gryphon fliers",icon:"🦅",air:true,kinds:["fliers","majors","ration_store","other"]},
-  ground:{label:"Ground (infantry)",icon:"⚔",air:false,kinds:["infantry","ration_store","other"]},
+  dragon:{label:"Dragon riders",short:"riders",icon:"🐉",air:true,kinds:["riders","extraordinary","golden","stormwardens","ration_store","other"]},
+  flier:{label:"Gryphon fliers",short:"fliers",icon:"🦅",air:true,kinds:["fliers","majors","ration_store","other"]},
+  ground:{label:"Ground (infantry)",short:"infantry",icon:"⚔",air:false,kinds:["infantry","ration_store","other"]},
 };
 const ftype=t=>FORCE_TYPES[t&&t.force_type]||FORCE_TYPES.ground;
 const typeForKind=k=>["riders","extraordinary","golden","stormwardens"].includes(k)?"dragon":["fliers","majors"].includes(k)?"flier":k==="infantry"?"ground":null;
@@ -432,7 +439,7 @@ async function boot(){
    S = real map from the server. H = hypothetical copy (local only).
    V() is whichever one is on screen.
    ============================================================ */
-function emptyState(){return{maps:[],map:null,sides:[],cities:[],troops:[],log:[],rev:-1,rules:{}};}
+function emptyState(){return{maps:[],map:null,sides:[],cities:[],troops:[],people:[],log:[],rev:-1,rules:{},calendar:{date:"0610-09-22"}};}
 let S=emptyState(),H=null,PREVIEW=false,SEL=null,loadSeq=0,saving=0;
 const V=()=>H||S;
 const isDM=()=>ME&&ME.is_dm&&!PREVIEW;
@@ -447,7 +454,7 @@ async function loadState(mapId){
     const r=PREVIEW?await api("preview_state",{map_id:mapId||S.map?.id}):await api("state",{map_id:mapId||S.map?.id});
     if(seq!==loadSeq)return;
     const mapChanged=!S.map||!r.map||S.map.id!==r.map.id||S.map.image_path!==r.map.image_path;
-    S={...emptyState(),...r};
+    S={...emptyState(),...r};snapBase();
     RULES={...RULE_DEFAULTS,...(r.rules||{})};
     if(r.map)lsSet("wm_last_map",r.map.id);
     if(H&&mapChanged)exitHypo(true);
@@ -458,24 +465,30 @@ async function loadState(mapId){
 }
 let pollTimer=null;
 function startPolling(){stopPolling();pollTimer=setInterval(async()=>{
-  if(!TOKEN||document.hidden||saving||DRAG)return;
+  if(!TOKEN||document.hidden||saving||DRAG||PENDING)return;
   try{const r=await api("rev");if(r.rev!==S.rev)loadState();}catch(e){}
 },8000);}
 function stopPolling(){if(pollTimer)clearInterval(pollTimer);pollTimer=null;}
 
 // Save a set of changes. In hypothetical mode nothing leaves the browser.
-async function commit({cities=[],troops=[],delete_cities=[],delete_troops=[],log=[]}={}){
-  if(H){saveHypoLocal();renderAll();return true;}
+async function commit({cities=[],troops=[],people=[],delete_cities=[],delete_troops=[],delete_people=[],log=[],date=null}={}){
+  if(H){hypoChanged();renderAll();return true;}
   if(!isDM())return false;
   saving++;
+  const entry=undoEntryFor({cities,troops,people,delete_cities,delete_troops,delete_people,log,date});
   try{
-    const r=await api("commit",{map_id:S.map.id,cities:cities.map(c=>({...c,map_id:S.map.id})),troops:troops.map(t=>({...t,map_id:S.map.id})),delete_cities,delete_troops,log});
+    const stamp=`[${fmtDate(date||today(),true)}] `;
+    const r=await api("commit",{map_id:S.map.id,cities:cities.map(c=>({...c,map_id:S.map.id})),troops:troops.map(t=>({...t,map_id:S.map.id})),people,delete_cities,delete_troops,delete_people,date,log:log.map(l=>stamp+l)});
     // swap temporary ids for real ones
     for(const [tmp,real] of Object.entries(r.ids||{})){
       const c=S.cities.find(x=>x.id===tmp);if(c)c.id=real;
       const t=S.troops.find(x=>x.id===tmp);if(t)t.id=real;
+      const p=(S.people||[]).find(x=>x.id===tmp);if(p)p.id=real;
+      (S.people||[]).forEach(x=>{if(x.city_id===tmp)x.city_id=real;if(x.troop_id===tmp)x.troop_id=real;});
+      ["cities","troops","people"].forEach(k=>entry.remove[k]=entry.remove[k].map(id=>id===tmp?real:id));
       if(SEL&&SEL.id===tmp)SEL.id=real;
     }
+    UNDO.push(entry);if(UNDO.length>80)UNDO.shift();
     saving--;await loadState();return true;
   }catch(e){saving--;toast("Not saved: "+e.message,4500);await loadState();return false;}
 }
@@ -490,7 +503,24 @@ function sumKind(stats,kind){
   rows.forEach(r=>{if(r.value==null||r.value==="")unknown.push(r.label);else known+=Number(r.value)||0;});
   return{present:true,known,unknown};
 }
-function combat(stats){
+/* Key figures (named people). Their tags add to the numbers automatically.
+   Extraordinary and Golden One imply Rider; Major implies Flier. A rider with both signets counts at both rates. */
+const TAG_KINDS={"rider":["riders"],"extraordinary":["riders","extraordinary"],"golden one":["riders","golden"],"golden":["riders","golden"],
+  "stormwarden":["stormwardens"],"flier":["fliers"],"major":["fliers","majors"],"infantry":["infantry"]};
+const TAG_SUGGEST=["Rider","Extraordinary","Golden One","Stormwarden","Flier","Major","Infantry","Commander"];
+function personKinds(p){const out=new Set();(p.tags||[]).forEach(t=>(TAG_KINDS[String(t).toLowerCase()]||[]).forEach(k=>out.add(k)));return out;}
+function personCp(p){
+  const t=new Set((p.tags||[]).map(x=>String(x).toLowerCase()));let cp=0;const parts=[];
+  const ex=t.has("extraordinary"),go=t.has("golden one")||t.has("golden");
+  if(ex||go){if(ex){cp+=RULES.extraordinary;parts.push("Extraordinary");}if(go){cp+=RULES.golden;parts.push("Golden One");}}
+  else if(t.has("rider")){cp+=RULES.rider;parts.push("Rider");}
+  if(t.has("major")){cp+=RULES.major;parts.push("Major");}else if(t.has("flier")){cp+=RULES.flier;parts.push("Flier");}
+  if(t.has("infantry")){cp+=RULES.infantry;parts.push("Infantry");}
+  return{cp,parts};
+}
+const peopleAt=ent=>ent?(V().people||[]).filter(p=>p.city_id===ent.id||p.troop_id===ent.id):[];
+function entCombat(ent){return combat(ent.stats,peopleAt(ent));}
+function combat(stats,people=[]){
   const k=Object.fromEntries(KINDS.map(([x])=>[x,sumKind(stats,x)]));
   const lines=[],unknown=[],warn=[],notes=[];
   let total=0;
@@ -534,13 +564,14 @@ function combat(stats){
     if(x.unknown.length)unknown.push(...x.unknown);
     if(x.known||!x.unknown.length){lines.push([`${fmt(x.known)} ${word} × ${fmt(rate)}`,x.known*rate]);total+=x.known*rate;}
   });
+  // key figures
+  const pk={};people.forEach(p=>{personKinds(p).forEach(x=>pk[x]=(pk[x]||0)+1);const c=personCp(p);
+    if(c.cp){lines.push([`${p.name} (${c.parts.join(" + ")})`,c.cp]);total+=c.cp;}});
   const base=total;
-  const st=k.stormwardens;let mult=1;
-  if(st.present){
-    if(st.unknown.length)unknown.push(...st.unknown);
-    if(st.known>0){mult=RULES.storm_stack?Math.pow(RULES.storm_mult,st.known):RULES.storm_mult;
-      lines.push([`Weather control (${fmt(st.known)} Stormwarden${st.known===1?"":"s"}) × ${+mult.toFixed(3)}`,base*mult-base]);total=base*mult;}
-  }
+  const st=k.stormwardens;let mult=1;const stN=st.known+(pk.stormwardens||0);
+  if(st.present&&st.unknown.length)unknown.push(...st.unknown);
+  if(stN>0){mult=RULES.storm_stack?Math.pow(RULES.storm_mult,stN):RULES.storm_mult;
+    lines.push([`Weather control (${fmt(stN)} Stormwarden${stN===1?"":"s"}) × ${+mult.toFixed(3)}`,base*mult-base]);total=base*mult;}
   // Rations
   const P=k.ration_prod,ST=k.ration_store,EM=k.empress;let rations=null;
   if(P.present||ST.present||EM.present){
@@ -548,11 +579,13 @@ function combat(stats){
     rations={prod:P.present&&!P.unknown.length?P.known*pm:null,prodBase:P.known,pm,store:ST.present&&!ST.unknown.length?ST.known:null,
       prodUnknown:P.unknown.length>0,storeUnknown:ST.unknown.length>0,empressUnknown:EM.unknown.length>0};
   }
-  const hasUnits=UNIT_KINDS.some(x=>k[x].present);
-  return{total,lines,unknown,warn,notes,hasUnits,rations,k};
+  const hasUnits=UNIT_KINDS.some(x=>k[x].present)||people.some(p=>personKinds(p).size);
+  const counts={};UNIT_KINDS.concat(["stormwardens"]).forEach(x=>counts[x]=k[x].known+(pk[x]||0));
+  return{total,lines,unknown,warn,notes,hasUnits,rations,k,pk,counts};
 }
-function cpBoxHtml(stats,title="Combat power"){
-  const c=combat(stats);
+function cpBoxHtml(ent,title="Combat power"){
+  if(ent.estimate!==undefined)return `<div class="cp-box"><div class="cp-h"><span class="t">${title}</span><span class="n">${ent.estimate?"~"+fmt(ent.estimate):"?"}</span></div><div class="cp-note">A very rough estimate. Exact numbers are unknown.</div></div>`;
+  const c=entCombat(ent);
   if(!c.hasUnits)return `<div class="cp-box"><div class="cp-h"><span class="t">${title}</span><span class="n">—</span></div><div class="cp-note">No troop numbers recorded.</div></div>`;
   return `<div class="cp-box">
     <div class="cp-h"><span class="t">${title}</span><span class="n">${fmt(c.total)}${c.unknown.length?"+":""}</span></div>
@@ -563,14 +596,25 @@ function cpBoxHtml(stats,title="Combat power"){
     ${c.notes.map(w=>`<div class="cp-note">${esc(w)}</div>`).join("")}
   </div>`;
 }
-function rationHtml(stats){
-  const r=combat(stats).rations;if(!r)return"";
+function rationHtml(ent){
+  const r=entCombat(ent).rations;if(!r)return RULES.ration_per_soldier&&V().troops.includes(ent)?`<div class="sec-h">Supply</div>`+foodHtml(ent,{prod:0,store:null}):"";
   const prod=r.prod==null?'<span class="v unknown">Unknown</span>':`<span class="v">${fmt(r.prod)} / day</span>`;
   const store=r.store==null?'<span class="v unknown">Unknown</span>':`<span class="v">${fmt(r.store)}</span>`;
   return `<div class="sec-h">Supply</div>
     <div class="srow"><span class="k">Ration production${r.pm!==1?` (Empress ×${+r.pm.toFixed(3)})`:""}</span>${prod}</div>
     <div class="srow"><span class="k">Ration storage</span>${store}</div>
-    ${r.empressUnknown?'<div class="cp-note">Empress card bonus is Unknown, so production is shown without it.</div>':""}`;
+    ${r.empressUnknown?'<div class="cp-note">Empress card bonus is Unknown, so production is shown without it.</div>':""}${foodHtml(ent,r)}`;
+}
+// Only shown once the DM sets "rations eaten per soldier per day" under Rules.
+function foodHtml(ent,r){
+  const per=RULES.ration_per_soldier;if(!per)return"";
+  const c=entCombat(ent);const mouths=c.counts.riders+c.counts.fliers+c.counts.infantry;if(!mouths)return"";
+  const eat=mouths*per,prod=r.prod||0,net=prod-eat;
+  let h=`<div class="srow"><span class="k">Eaten per day (${fmt(mouths)} soldiers)</span><span class="v">${fmt(eat)}</span></div>
+    <div class="srow"><span class="k">Net per day</span><span class="v" style="color:${net<0?"var(--blood-bright)":"var(--pos-bright)"}">${net>=0?"+":""}${fmt(net)}</span></div>`;
+  if(net<0&&r.store!=null)h+=`<div class="srow"><span class="k">Food runs out in</span><span class="v">${fmtDays(r.store/-net)}${r.store/-net<60?` (${fmtDate(addDays(curDate(),Math.floor(r.store/-net)),true)})`:""}</span></div>`;
+  if(c.k.riders.unknown.length||c.k.fliers.unknown.length||c.k.infantry.unknown.length)h+='<div class="cp-note">Some troop numbers are Unknown, so the real consumption is higher.</div>';
+  return h;
 }
 
 /* ============================================================
@@ -587,48 +631,31 @@ function fmtDays(d){
   if(d<1){const h=d*24;return h<1?"under an hour":`${Math.round(h)} hour${Math.round(h)===1?"":"s"}`;}
   return `${d<10?d.toFixed(1).replace(/\.0$/,""):Math.round(d)} day${d===1?"":"s"}`;
 }
-function mountainFraction(a,b){
-  if(!TERRAIN)return 0;
-  const n=Math.max(2,Math.ceil(Math.hypot((b.x-a.x)*TERRAIN.cols,(b.y-a.y)*TERRAIN.rows)*2));
-  let m=0;for(let i=0;i<=n;i++){const t=i/n;if(terrainAt(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t))m++;}
-  return m/(n+1);
-}
 // Air time scales with the speed stat: speed 3 matches the map scale, speed 6 would halve it, speed 1.5 double it.
 const airDays=(base,speed)=>base*(RULES.base_speed||3)/Math.max(1,speed||3);
-// Returns days: {air (speed 3), ground, force (only when a force is given)}.
-function travel(a,b,force){
-  const ds=dayScale();if(!ds)return null;
-  const base=pxDist(a,b)*ds;
-  const mf=mountainFraction(a,b);
-  const ground=base*(RULES.ground_speed||5)*((1-mf)+mf*(RULES.mountain_mult||5));
-  let f=null,label="";
-  if(force){const ft=ftype(force);f=ft.air?airDays(base,force.speed):ground;label=ft.air?`${ft.label}, speed ${force.speed||3}`:ft.label;}
-  return{air:base,ground,mf,force:f,forceLabel:label};
-}
-function travelHtml(t,compact){
-  if(!t)return compact?"Set the map scale to see travel times":`<span class="cp-note">The map scale isn't set yet${isDM()?" (DM: use Set scale)":""}.</span>`;
-  const mt=t.mf>0.01?` <span style="opacity:.75">(${Math.round(t.mf*100)}% mountains)</span>`:"";
-  if(t.force!=null)return `<b>${fmtDays(t.force)}</b> <span style="opacity:.75">(${esc(t.forceLabel)})</span>${t.forceLabel.startsWith("Ground")?mt:""}`;
-  return [`Air, speed ${RULES.base_speed||3}: <b>${fmtDays(t.air)}</b>`,`Ground: <b>${fmtDays(t.ground)}</b>${mt}`].join(compact?"<br>":" · ");
-}
 
 /* ============================================================
-   Terrain (painted mountains), stored as a bit grid on the map
+   Terrain: painted mountains, painted impassable areas, drawn rivers.
+   All three live on one grid so ground routes can be pathed.
    ============================================================ */
-let TERRAIN=null;
+let TERRAIN=null,RIVERS=[],TERRAIN_DIRTY=false;
+function decodeBits(b64,n){const bits=new Uint8Array(n);if(!b64)return bits;const bin=atob(b64);for(let i=0;i<n&&(i>>3)<bin.length;i++)bits[i]=(bin.charCodeAt(i>>3)>>(i&7))&1;return bits;}
+function encodeBits(bits){const bytes=new Uint8Array(Math.ceil(bits.length/8));for(let i=0;i<bits.length;i++)if(bits[i])bytes[i>>3]|=1<<(i&7);let s="";bytes.forEach(b=>s+=String.fromCharCode(b));return btoa(s);}
 function decodeTerrain(){
   const t=S.map?.terrain;
-  const cols=TERRAIN_COLS,rows=Math.max(1,Math.round(TERRAIN_COLS*Hh()/W()));
-  const bits=new Uint8Array(cols*rows);
-  if(t&&t.data&&t.cols===cols&&t.rows===rows){
-    const bin=atob(t.data);for(let i=0;i<bits.length;i++)bits[i]=(bin.charCodeAt(i>>3)>>(i&7))&1;
-  }
-  TERRAIN={cols,rows,bits};drawTerrain();
+  const cols=TERRAIN_COLS,rows=Math.max(1,Math.round(TERRAIN_COLS*Hh()/W())),n=cols*rows;
+  const ok=t&&t.cols===cols&&t.rows===rows;
+  TERRAIN={cols,rows,bits:ok?decodeBits(t.data,n):new Uint8Array(n),blocked:ok?decodeBits(t.blocked,n):new Uint8Array(n),river:new Uint8Array(n)};
+  RIVERS=clone(S.map?.rivers||[]).map(l=>l.map(([x,y])=>({x,y})));
+  rasterRivers();drawTerrain();ROUTE_CACHE.clear();
 }
-function encodeTerrain(){
-  const {cols,rows,bits}=TERRAIN;const bytes=new Uint8Array(Math.ceil(bits.length/8));
-  for(let i=0;i<bits.length;i++)if(bits[i])bytes[i>>3]|=1<<(i&7);
-  let s="";bytes.forEach(b=>s+=String.fromCharCode(b));return{cols,rows,data:btoa(s)};
+function encodeTerrain(){return{cols:TERRAIN.cols,rows:TERRAIN.rows,data:encodeBits(TERRAIN.bits),blocked:encodeBits(TERRAIN.blocked)};}
+function rasterRivers(){
+  const {cols,rows,river}=TERRAIN;river.fill(0);
+  RIVERS.forEach(line=>{for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i];
+    const n=Math.max(1,Math.ceil(Math.hypot((b.x-a.x)*cols,(b.y-a.y)*rows)*2));
+    for(let k=0;k<=n;k++){const x=a.x+(b.x-a.x)*k/n,y=a.y+(b.y-a.y)*k/n;const c=Math.floor(x*cols),r=Math.floor(y*rows);
+      if(c>=0&&r>=0&&c<cols&&r<rows)river[r*cols+c]=1;}}});
 }
 function terrainAt(x,y){if(!TERRAIN)return false;const c=Math.floor(x*TERRAIN.cols),r=Math.floor(y*TERRAIN.rows);
   if(c<0||r<0||c>=TERRAIN.cols||r>=TERRAIN.rows)return false;return!!TERRAIN.bits[r*TERRAIN.cols+c];}
@@ -636,14 +663,122 @@ function drawTerrain(){
   const cv=$("terrainCv");if(!TERRAIN)return;
   cv.width=TERRAIN.cols;cv.height=TERRAIN.rows;cv.style.width=W()+"px";cv.style.height=Hh()+"px";
   const ctx=cv.getContext("2d");const img=ctx.createImageData(TERRAIN.cols,TERRAIN.rows);
-  TERRAIN.bits.forEach((b,i)=>{if(b){img.data[i*4]=200;img.data[i*4+1]=90;img.data[i*4+2]=40;img.data[i*4+3]=200;}});
+  for(let i=0;i<TERRAIN.bits.length;i++){
+    if(TERRAIN.blocked[i]){img.data[i*4]=120;img.data[i*4+1]=20;img.data[i*4+2]=60;img.data[i*4+3]=210;}
+    else if(TERRAIN.bits[i]){img.data[i*4]=200;img.data[i*4+1]=90;img.data[i*4+2]=40;img.data[i*4+3]=200;}}
   ctx.putImageData(img,0,0);
 }
-function paintTerrain(p,radius,val){
-  const {cols,rows,bits}=TERRAIN;const cx=p.x*cols,cy=p.y*rows;
+// layer: "mountain" | "blocked" | "erase"
+function paintTerrain(p,radius,layer){
+  const {cols,rows,bits,blocked}=TERRAIN;const cx=p.x*cols,cy=p.y*rows;
   for(let r=Math.floor(cy-radius);r<=Math.ceil(cy+radius);r++)for(let c=Math.floor(cx-radius);c<=Math.ceil(cx+radius);c++){
-    if(c<0||r<0||c>=cols||r>=rows)continue;if((c+.5-cx)**2+(r+.5-cy)**2<=radius*radius)bits[r*cols+c]=val;}
-  drawTerrain();
+    if(c<0||r<0||c>=cols||r>=rows)continue;if((c+.5-cx)**2+(r+.5-cy)**2>radius*radius)continue;const i=r*cols+c;
+    if(layer==="mountain"){bits[i]=1;blocked[i]=0;}else if(layer==="blocked"){blocked[i]=1;bits[i]=0;}else{bits[i]=0;blocked[i]=0;}}
+  drawTerrain();TERRAIN_DIRTY=true;ROUTE_CACHE.clear();
+}
+
+/* ============================================================
+   Ground pathing (A* on the terrain grid)
+   Cost is in days: flat ground = ground_speed x speed-3 air time, mountains x mountain_mult,
+   impassable areas can't be entered, and each river crossing adds river_days.
+   ============================================================ */
+const ROUTE_CACHE=new Map();
+function cellOf(p){return[Math.max(0,Math.min(TERRAIN.cols-1,Math.floor(p.x*TERRAIN.cols))),Math.max(0,Math.min(TERRAIN.rows-1,Math.floor(p.y*TERRAIN.rows)))];}
+function astar(a,b,opt){
+  const {cols,rows,bits,blocked,river}=TERRAIN,n=cols*rows;
+  const ds=dayScale();const gs=RULES.ground_speed||5,mm=RULES.mountain_mult||5,rd=RULES.river_days??1;
+  const cw=W()/cols,ch=Hh()/rows;               // cell size in map pixels
+  const [sc,sr]=cellOf(a),[gc,gr]=cellOf(b),start=sr*cols+sc,goal=gr*cols+gc;
+  const g=new Float64Array(n).fill(Infinity),came=new Int32Array(n).fill(-1),closed=new Uint8Array(n);
+  const heap=[];const push=(i,f)=>{heap.push([f,i]);let k=heap.length-1;while(k>0){const p=(k-1)>>1;if(heap[p][0]<=heap[k][0])break;[heap[p],heap[k]]=[heap[k],heap[p]];k=p;}};
+  const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let k=0;for(;;){const l=2*k+1,r=l+1;let m=k;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===k)break;[heap[m],heap[k]]=[heap[k],heap[m]];k=m;}}return top;};
+  const h=i=>Math.hypot(((i%cols)-gc)*cw,(((i/cols)|0)-gr)*ch)*ds*gs;
+  const passable=i=>i===start||i===goal||!(blocked[i]||(opt.noMountain&&bits[i])||(opt.noRiver&&river[i]));
+  g[start]=0;push(start,h(start));
+  const D=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  while(heap.length){
+    const [,i]=pop();if(closed[i])continue;closed[i]=1;if(i===goal)break;
+    const c=i%cols,r=(i/cols)|0;
+    for(const [dc,dr] of D){const nc=c+dc,nr=r+dr;if(nc<0||nr<0||nc>=cols||nr>=rows)continue;const j=nr*cols+nc;
+      if(closed[j]||!passable(j))continue;
+      let cost=Math.hypot(dc*cw,dr*ch)*ds*gs*((bits[i]||bits[j])?mm:1);
+      if(river[j]&&!river[i])cost+=rd;               // stepping onto a river = crossing it
+      const ng=g[i]+cost;if(ng<g[j]){g[j]=ng;came[j]=i;push(j,ng+h(j));}}
+  }
+  if(!isFinite(g[goal]))return null;
+  const cells=[];for(let i=goal;i!==-1;i=came[i])cells.push(i);cells.reverse();
+  let crossings=0,mount=0;cells.forEach((i,k)=>{if(river[i]&&(k===0||!river[cells[k-1]]))crossings++;if(bits[i])mount++;});
+  const pts=[a];for(let k=2;k<cells.length-1;k+=3){const i=cells[k];pts.push({x:((i%cols)+.5)/cols,y:(((i/cols)|0)+.5)/rows});}pts.push(b);
+  return{days:g[goal],pts,crossings,mountain:mount/cells.length};
+}
+// Fastest ground route plus alternatives that avoid rivers and/or mountains when they exist.
+function groundRoutes(a,b){
+  if(!dayScale()||!TERRAIN)return null;
+  const key=[a.x,a.y,b.x,b.y].map(v=>v.toFixed(4)).join(",");
+  if(ROUTE_CACHE.has(key))return ROUTE_CACHE.get(key);
+  const out=[];const best=astar(a,b,{});
+  if(best){out.push({name:"Fastest route",...best});
+    const seen=new Set([best.days.toFixed(2)]);
+    const tryAlt=(name,opt)=>{const r=astar(a,b,opt);if(r&&!seen.has(r.days.toFixed(2))){seen.add(r.days.toFixed(2));out.push({name,...r});}};
+    if(best.crossings)tryAlt("Avoiding rivers",{noRiver:true});
+    if(best.mountain>0.01)tryAlt("Avoiding mountains",{noMountain:true});
+    if(best.crossings&&best.mountain>0.01)tryAlt("Avoiding rivers and mountains",{noRiver:true,noMountain:true});}
+  if(ROUTE_CACHE.size>300)ROUTE_CACHE.clear();ROUTE_CACHE.set(key,out);return out;
+}
+function routeNote(r){const bits=[];if(r.crossings)bits.push(`${r.crossings} river crossing${r.crossings===1?"":"s"}`);if(r.mountain>0.01)bits.push(`${Math.round(r.mountain*100)}% mountains`);return bits.length?` <span style="opacity:.75">(${bits.join(", ")})</span>`:"";}
+
+// mode: {air:true,speed} or {air:false}. Returns days and, for ground, the routes.
+function travelBy(a,b,mode){
+  const ds=dayScale();if(!ds)return null;
+  if(mode.air)return{days:airDays(pxDist(a,b)*ds,mode.speed),label:`${mode.label||"Air"}, speed ${mode.speed||3}`};
+  const routes=groundRoutes(a,b);
+  if(!routes||!routes.length)return{days:null,label:mode.label||"Ground",routes:[],blocked:true};
+  return{days:routes[0].days,label:mode.label||"Ground",routes};
+}
+const modeOf=force=>{const ft=ftype(force);return ft.air?{air:true,speed:force.speed||3,label:ft.label}:{air:false,label:ft.label};};
+function travel(a,b,force){return travelBy(a,b,force?modeOf(force):nearMode());}
+function travelHtml(t,compact){
+  if(!t)return compact?"Set the map scale to see travel times":`<span class="cp-note">The map scale isn't set yet${isDM()?" (DM: use Set scale)":""}.</span>`;
+  if(t.blocked)return `<span style="color:var(--blood-bright)">No ground route</span> <span style="opacity:.75">(${esc(t.label)})</span>`;
+  let h=`<b>${fmtDays(t.days)}</b> <span style="opacity:.75">(${esc(t.label)})</span>`;
+  if(t.routes&&t.routes.length){h+=routeNote(t.routes[0]);
+    t.routes.slice(1).forEach(r=>h+=`${compact?"<br>":" · "}${esc(r.name)}: <b>${fmtDays(r.days)}</b>${routeNote(r)}`);}
+  return h;
+}
+// The travel mode used for "nearest cities" and the Measure tool, chosen by each viewer.
+let NEAR_MODE=lsGet("wm_near_mode")||"air3";
+function nearMode(){return NEAR_MODE==="ground"?{air:false,label:"Ground"}:{air:true,speed:+NEAR_MODE.slice(3)||3,label:"Air"};}
+function nearModeSelect(id){return `<select class="inline-sel" id="${id}" style="font-size:.75rem;padding:1px 4px">${[1,2,3,4,5].map(n=>`<option value="air${n}"${NEAR_MODE==="air"+n?" selected":""}>Air, speed ${n}</option>`).join("")}<option value="ground"${NEAR_MODE==="ground"?" selected":""}>Ground</option></select>`;}
+
+/* ============================================================
+   Calendar (Gregorian months, years After Unification)
+   ============================================================ */
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+function parseDate(s){const [y,m,d]=(s||"0610-09-22").split("-").map(Number);const dt=new Date(Date.UTC(2000,0,1));dt.setUTCFullYear(y,m-1,d);return dt;}
+function isoDate(dt){return String(dt.getUTCFullYear()).padStart(4,"0")+"-"+String(dt.getUTCMonth()+1).padStart(2,"0")+"-"+String(dt.getUTCDate()).padStart(2,"0");}
+function addDays(s,n){const dt=parseDate(s);dt.setUTCDate(dt.getUTCDate()+n);return isoDate(dt);}
+function dayDiff(a,b){return Math.round((parseDate(b)-parseDate(a))/864e5);}
+function fmtDate(s,short){const dt=parseDate(s);return `${dt.getUTCDate()} ${short?MONTHS[dt.getUTCMonth()].slice(0,3):MONTHS[dt.getUTCMonth()]} ${dt.getUTCFullYear()} AU`;}
+const today=()=>S.calendar?.date||"0610-09-22";
+function renderCalendar(){
+  const box=$("calBox");if(!box)return;
+  const show=true;
+  box.style.display=show&&S.map?"inline-flex":"none";if(!show)return;
+  box.innerHTML=isDM()?`<button class="topbtn" id="calBack" title="Go back one day">◀</button><button class="topbtn cal-date" id="calSet" title="Set the date">${fmtDate(today())}</button><button class="topbtn" id="calNext" title="Advance one day. Marching forces move.">+1 day ▶</button><button class="topbtn" id="calWeek" title="Advance seven days">+7</button>`
+    :`<span class="topbtn cal-date" style="cursor:default">${fmtDate(today())}</span>`;
+  if(!isDM())return;
+  $("calBack").onclick=()=>advanceDays(-1);$("calNext").onclick=()=>advanceDays(1);$("calWeek").onclick=()=>advanceDays(7);
+  $("calSet").onclick=()=>{
+    const dt=parseDate(today());
+    openModal(`<h3>Set the date</h3><div class="fgrid">
+      <div class="ffield"><label>Day</label><input id="cdD" type="number" min="1" max="31" value="${dt.getUTCDate()}"></div>
+      <div class="ffield"><label>Month</label><select id="cdM">${MONTHS.map((m,i)=>`<option value="${i+1}"${i===dt.getUTCMonth()?" selected":""}>${m}</option>`).join("")}</select></div>
+      <div class="ffield"><label>Year (AU)</label><input id="cdY" type="number" min="1" max="9999" value="${dt.getUTCFullYear()}"></div></div>
+      <p class="cp-note">Jumping the date moves marching forces to where they'd be on that day.</p>
+      <div class="modal-foot"><button class="mini-btn" onclick="closeModal()">Cancel</button><button class="mini-btn go" id="cdGo">Set date</button></div>`);
+    $("cdGo").onclick=()=>{const s=String(+$("cdY").value).padStart(4,"0")+"-"+String(+$("cdM").value).padStart(2,"0")+"-"+String(+$("cdD").value).padStart(2,"0");
+      const n=dayDiff(today(),s);closeModal();if(n)advanceDays(n);};
+  };
 }
 
 /* ============================================================
@@ -689,7 +824,7 @@ function loadImage(){
    Rendering
    ============================================================ */
 let TOOL="select",SHOW_CITIES=lsGet("wm_show_cities")==="1",SHOW_TERRAIN=false,BRUSH=4,PEN_SIDE=null;
-function renderAll(){renderMarkers();renderOverlay();renderTools();renderBanners();}
+function renderAll(){renderMarkers();renderOverlay();renderTools();renderBanners();renderCalendar();}
 function renderMapSelect(){
   const sel=$("mapSel");sel.style.display=S.maps.length>1?"":"none";
   sel.innerHTML=S.maps.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join("");
@@ -706,9 +841,9 @@ function renderMarkers(){
     html+=`<div class="mk city${c.hidden?" hid":""}${SEL&&SEL.type==="city"&&SEL.id===c.id?" sel":""}" data-type="city" data-id="${c.id}" style="left:${c.x*W()}px;top:${c.y*Hh()}px;--sc:${sideColor(c.side_id)}">${c.is_capital?'<span class="cap">★</span>':""}</div>`;
   });
   v.troops.forEach(t=>{
-    const c=combat(t.stats);const ini=(t.name||"?").split(/\s+/).map(w=>w[0]).join("").slice(0,3).toUpperCase();
+    const c=entCombat(t);const ini=(t.name||"?").split(/\s+/).map(w=>w[0]).join("").slice(0,3).toUpperCase();
     html+=`<div class="mk troop${t.hidden?" hid":""}${SEL&&SEL.type==="troop"&&SEL.id===t.id?" sel":""}" data-type="troop" data-id="${t.id}" style="left:${t.x*W()}px;top:${t.y*Hh()}px;--tc:${sideColor(t.side_id)}">
-      <div class="tk" title="${esc(ftype(t).label)}">${esc(ini)}</div><div class="tl">${ftype(t).icon} ${esc(t.name)}${c.hasUnits?` · ${fmtK(c.total)}${c.unknown.length?"+":""}`:""}</div></div>`;
+      <div class="tk" title="${esc(ftype(t).label)}">${esc(ini)}</div><div class="tl">${ftype(t).icon} ${esc(t.name)}${t.estimate!==undefined?(t.estimate?` · ~${fmtK(t.estimate)}`:""):c.hasUnits?` · ${fmtK(c.total)}${c.unknown.length?"+":""}`:""}</div></div>`;
   });
   box.innerHTML=html;
 }
@@ -716,6 +851,8 @@ function renderOverlay(extra=""){
   const svg=$("overlay");if(!S.map){svg.innerHTML="";return;}
   svg.setAttribute("width",W());svg.setAttribute("height",Hh());svg.setAttribute("viewBox",`0 0 ${W()} ${Hh()}`);
   let s=`<defs>${S.sides.concat([{id:"none",color:"#e8dcc0"}]).map(sd=>`<marker id="ah_${sd.id}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${sd.color}"/></marker>`).join("")}</defs>`;
+  s+=orderLinesSvg();
+  if(SHOW_RIVERS||TOOL==="river")RIVERS.forEach(l=>{s+=`<polyline points="${l.map(q=>`${q.x*W()},${q.y*Hh()}`).join(" ")}" fill="none" stroke="#7cc4ff" stroke-width="${sw(TOOL==="river"?4:3)}" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`;});
   if(H&&H.drawings)H.drawings.forEach(d=>{
     const col=d.side?sideColor(d.side):"#e8dcc0",pts=d.pts.map(p=>`${p.x*W()},${p.y*Hh()}`).join(" ");
     s+=`<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="${sw(d.kind==="arrow"?4:3)}" stroke-linecap="round" stroke-linejoin="round" ${d.kind==="arrow"?`marker-end="url(#ah_${d.side||"none"})"`:""} opacity=".9"/>`;
@@ -735,6 +872,7 @@ function renderTools(){
   t.push(`<input type="search" id="findBox" placeholder="Find…" list="findList"><datalist id="findList">${V().cities.concat(V().troops).map(x=>`<option value="${esc(x.name)}">`).join("")}</datalist>`);
   t.push(b("select","✋ Move / select","Pan the map, click a city or force. Drag forces to move them."));
   t.push(b("measure","📏 Measure","Drag between two points to see travel times"));
+  if(TOOL==="measure")t.push(nearModeSelect("measureSel"));
   if(canEdit()){
     t.push('<div class="sep"></div>');
     t.push(b("addTroop","⚔ New force","Click the map to place a new force"));
@@ -749,42 +887,50 @@ function renderTools(){
   if(isDM()){
     t.push('<div class="sep"></div><div class="lbl">Map setup</div>');
     t.push(b("scale","⟷ Set scale","Click two points and enter the dragon-flight days between them"));
-    t.push(b("terrain","⛰ Paint mountains","Paint where ground units move slower. Hold Shift (or pick Erase) to remove."));
-    if(TOOL==="terrain")t.push(`<div class="lbl">Brush ${BRUSH}</div><input type="range" id="brush" min="1" max="12" value="${BRUSH}"><label class="check" style="font-size:.8rem"><input type="checkbox" id="eraseChk"${ERASE?" checked":""}> Erase</label><button class="tool go" id="saveTerrain">💾 Save mountains</button>`);
+    t.push(b("terrain","⛰ Paint terrain","Paint mountains (ground x5) or sea and impassable areas. Hold Shift to erase."));
+    t.push(b("river","〰 Draw rivers","Drag along a river. Each crossing adds a day for ground forces. Tick Erase and click a river to remove it."));
+    if(TOOL==="terrain")t.push(`<select id="layerSel"><option value="mountain"${LAYER==="mountain"?" selected":""}>Mountains</option><option value="blocked"${LAYER==="blocked"?" selected":""}>Sea / impassable</option><option value="erase"${LAYER==="erase"?" selected":""}>Erase</option></select><div class="lbl">Brush ${BRUSH}</div><input type="range" id="brush" min="1" max="12" value="${BRUSH}">`);
+    if(TOOL==="river")t.push(`<label class="check" style="font-size:.8rem"><input type="checkbox" id="eraseChk"${ERASE?" checked":""}> Erase rivers</label>`);
+    if(TOOL==="terrain"||TOOL==="river"||TERRAIN_DIRTY)t.push(`<button class="tool on" id="saveTerrain">💾 Save terrain${TERRAIN_DIRTY?" *":""}</button>`);
   }
   t.push('<div class="sep"></div>');
   t.push(`<label class="check" style="font-size:.8rem"><input type="checkbox" id="showCities"${SHOW_CITIES?" checked":""}> Show city markers</label>`);
-  t.push(`<label class="check" style="font-size:.8rem"><input type="checkbox" id="showTerrain"${SHOW_TERRAIN||TOOL==="terrain"?" checked":""}> Show mountains</label>`);
+  t.push(`<label class="check" style="font-size:.8rem"><input type="checkbox" id="showTerrain"${SHOW_TERRAIN||TOOL==="terrain"?" checked":""}> Show terrain</label>`);
+  t.push(`<label class="check" style="font-size:.8rem"><input type="checkbox" id="showRivers"${SHOW_RIVERS||TOOL==="river"?" checked":""}> Show rivers</label>`);
   $("tools").innerHTML=t.join("");
   $("tools").querySelectorAll("[data-tool]").forEach(el=>el.onclick=()=>setTool(el.dataset.tool));
   $("showCities").onchange=e=>{SHOW_CITIES=e.target.checked;lsSet("wm_show_cities",SHOW_CITIES?"1":null);renderMarkers();};
   $("showTerrain").onchange=e=>{SHOW_TERRAIN=e.target.checked;$("terrainCv").classList.toggle("on",SHOW_TERRAIN||TOOL==="terrain");};
+  $("showRivers").onchange=e=>{SHOW_RIVERS=e.target.checked;renderOverlay();};
+  if($("measureSel"))$("measureSel").onchange=e=>{NEAR_MODE=e.target.value;lsSet("wm_near_mode",NEAR_MODE);};
+  if($("layerSel"))$("layerSel").onchange=e=>LAYER=e.target.value;
   $("terrainCv").classList.toggle("on",SHOW_TERRAIN||TOOL==="terrain");
   const fb=$("findBox");fb.onchange=()=>{const q=fb.value.trim().toLowerCase();const v=V();
     const hit=v.cities.find(c=>c.name.toLowerCase()===q)||v.troops.find(c=>c.name.toLowerCase()===q)||v.cities.concat(v.troops).find(c=>c.name.toLowerCase().includes(q));
     if(hit){flyTo(hit);openSide(v.cities.includes(hit)?"city":"troop",hit.id);fb.value="";}else toast("Nothing called that on this map");};
   if($("penSide"))$("penSide").onchange=e=>PEN_SIDE=e.target.value||null;
-  if($("undoDraw"))$("undoDraw").onclick=()=>{H.drawings.pop();saveHypoLocal();renderOverlay();};
-  if($("clearDraw"))$("clearDraw").onclick=()=>{H.drawings=[];saveHypoLocal();renderOverlay();};
+  if($("undoDraw"))$("undoDraw").onclick=()=>{H.drawings.pop();hypoChanged();renderOverlay();};
+  if($("clearDraw"))$("clearDraw").onclick=()=>{H.drawings=[];hypoChanged();renderOverlay();};
   if($("brush"))$("brush").oninput=e=>{BRUSH=+e.target.value;e.target.previousElementSibling.textContent="Brush "+BRUSH;};
   if($("eraseChk"))$("eraseChk").onchange=e=>ERASE=e.target.checked;
   if($("saveTerrain"))$("saveTerrain").onclick=saveTerrain;
 }
-let ERASE=false,SCALE_PTS=[];
+let ERASE=false,SCALE_PTS=[],LAYER="mountain",SHOW_RIVERS=false;
 function setTool(t){
-  if(TOOL==="terrain"&&t!=="terrain"&&TERRAIN_DIRTY){if(!confirm("Leave without saving the mountains you painted?"))return;TERRAIN_DIRTY=false;decodeTerrain();}
+  if((TOOL==="terrain"||TOOL==="river")&&t!=="terrain"&&t!=="river"&&TERRAIN_DIRTY){if(!confirm("Leave without saving your terrain and river changes?"))return;TERRAIN_DIRTY=false;decodeTerrain();}
   TOOL=TOOL===t&&t!=="select"?"select":t;SCALE_PTS=[];
-  $("stage").className=TOOL==="select"?"":"tool-"+(TOOL==="addTroop"?"place":TOOL);
+  $("stage").className=TOOL==="select"?"":"tool-"+(TOOL==="addTroop"?"place":TOOL==="river"?"pen":TOOL);
   const hints={measure:"Drag between two points to measure travel time",addTroop:"Click the map to place a new force",
     place:"Click empty map to add a city. Drag a city marker to move it. Click a marker to edit it.",
-    scale:"Click the first point of a known distance (for example Basgiath)",terrain:"Paint mountain areas. Ground units take longer through them.",
+    scale:"Click the first point of a known distance (for example Basgiath)",terrain:"Paint mountains, or sea and impassable areas. Ground routes path around them. Shift = erase.",
+    river:"Drag along a river to draw it. Ground forces lose a day per crossing.",
     pen:"Drag to draw",arrow:"Drag to draw an arrow"};
   hint(hints[TOOL]||"");renderAll();
 }
 function hint(t){$("hint").textContent=t;$("hint").classList.toggle("on",!!t);}
-let TERRAIN_DIRTY=false;
 async function saveTerrain(){
-  try{await api("save_map",{map:{id:S.map.id,terrain:encodeTerrain()}});TERRAIN_DIRTY=false;toast("Mountains saved");await loadState();}
+  try{await api("save_map",{map:{id:S.map.id,terrain:encodeTerrain(),rivers:RIVERS.map(l=>l.map(p=>[+p.x.toFixed(5),+p.y.toFixed(5)]))}});
+    TERRAIN_DIRTY=false;toast("Terrain and rivers saved");await loadState();}
   catch(e){toast("Not saved: "+e.message,4000);}
 }
 
@@ -816,7 +962,11 @@ $("stage").addEventListener("pointerdown",e=>{
   }
   if(TOOL==="measure"){DRAG={kind:"measure",a:p};return;}
   if(TOOL==="pen"||TOOL==="arrow"){DRAG={kind:"draw",d:{kind:TOOL,side:PEN_SIDE,pts:[p]}};return;}
-  if(TOOL==="terrain"){DRAG={kind:"terrain",val:(e.shiftKey||ERASE)?0:1};paintTerrain(p,BRUSH,DRAG.val);TERRAIN_DIRTY=true;return;}
+  if(TOOL==="terrain"){DRAG={kind:"terrain",layer:e.shiftKey?"erase":LAYER};paintTerrain(p,BRUSH,DRAG.layer);return;}
+  if(TOOL==="river"){
+    if(ERASE){let bi=-1,bd=14;RIVERS.forEach((l,i)=>l.forEach(q=>{const sp=toScreen(q);const d=Math.hypot(sp.x-e.clientX,sp.y-e.clientY);if(d<bd){bd=d;bi=i;}}));
+      if(bi>=0){RIVERS.splice(bi,1);rasterRivers();TERRAIN_DIRTY=true;ROUTE_CACHE.clear();renderOverlay();renderTools();}return;}
+    DRAG={kind:"river",pts:[p]};return;}
   DRAG={kind:"pan",sx:e.clientX,sy:e.clientY,tx:VIEW.tx,ty:VIEW.ty,moved:false,p};
   $("stage").classList.add("panning");
 });
@@ -830,11 +980,13 @@ $("stage").addEventListener("pointermove",e=>{
     zoomAt(DRAG.s0*pinchDist()/DRAG.d0/VIEW.s,(a[0].x+a[1].x)/2-st.left,(a[0].y+a[1].y)/2-st.top);VIEW._user=true;return;}
   if(DRAG.kind==="pan"){const dx=e.clientX-DRAG.sx,dy=e.clientY-DRAG.sy;if(Math.abs(dx)+Math.abs(dy)>3)DRAG.moved=true;
     VIEW.tx=DRAG.tx+dx;VIEW.ty=DRAG.ty+dy;VIEW._user=true;applyView();return;}
-  if(DRAG.kind==="measure"){renderOverlay(lineSvg(DRAG.a,p,"#c9a24b"));showDragTip(e,travelHtml(travel(DRAG.a,p),true));return;}
+  if(DRAG.kind==="measure"){liveRoute(e,DRAG.a,p,null,"#c9a24b","");return;}
   if(DRAG.kind==="draw"){if(DRAG.d.kind==="arrow")DRAG.d.pts=[DRAG.d.pts[0],p];else DRAG.d.pts.push(p);
     const col=DRAG.d.side?sideColor(DRAG.d.side):"#e8dcc0";
     renderOverlay(`<polyline points="${DRAG.d.pts.map(q=>`${q.x*W()},${q.y*Hh()}`).join(" ")}" fill="none" stroke="${col}" stroke-width="${sw(3)}" ${DRAG.d.kind==="arrow"?`marker-end="url(#ah_${DRAG.d.side||"none"})"`:""}/>`);return;}
-  if(DRAG.kind==="terrain"){paintTerrain(p,BRUSH,DRAG.val);return;}
+  if(DRAG.kind==="terrain"){paintTerrain(p,BRUSH,DRAG.layer);return;}
+  if(DRAG.kind==="river"){const last=DRAG.pts[DRAG.pts.length-1];if(pxDist(last,p)*VIEW.s>4)DRAG.pts.push(p);
+    renderOverlay(`<polyline points="${DRAG.pts.map(q=>`${q.x*W()},${q.y*Hh()}`).join(" ")}" fill="none" stroke="#7cc4ff" stroke-width="${sw(4)}" stroke-linecap="round"/>`);return;}
   if(DRAG.kind==="entity"||DRAG.kind==="click"){
     if(!DRAG.moved&&Math.hypot(e.clientX-DRAG.sx,e.clientY-DRAG.sy)<4)return;
     if(DRAG.kind==="click"){ // not movable: treat as a pan
@@ -845,8 +997,7 @@ $("stage").addEventListener("pointermove",e=>{
     if(DRAG.type==="troop"){
       const tgt=cityAtScreen(e);DRAG.target=tgt;
       if(tgt)$("markers").querySelector(`.city[data-id="${tgt.id}"]`)?.classList.add("drop");
-      renderOverlay(lineSvg(DRAG.start,p,sideColor(DRAG.ent.side_id)));
-      showDragTip(e,`<b>${esc(DRAG.ent.name)}</b>${tgt?` → ${esc(tgt.name)}`:""}<br>${travelHtml(travel(DRAG.start,p,DRAG.ent),true)}`);
+      liveRoute(e,DRAG.start,tgt||p,DRAG.ent,sideColor(DRAG.ent.side_id),`<b>${esc(DRAG.ent.name)}</b>${tgt?` → ${esc(tgt.name)}`:""}<br>`);
     }
   }
 });
@@ -863,46 +1014,63 @@ function endPointer(e){
     closeSide();return;
   }
   if(d.kind==="measure"){setTimeout(()=>renderOverlay(),1500);return;}
-  if(d.kind==="draw"){if(d.d.pts.length>1){H.drawings.push(d.d);saveHypoLocal();}renderOverlay();return;}
+  if(d.kind==="river"){if(d.pts.length>1){RIVERS.push(d.pts);rasterRivers();TERRAIN_DIRTY=true;ROUTE_CACHE.clear();}renderOverlay();renderTools();return;}
+  if(d.kind==="terrain"){renderTools();return;}
+  if(d.kind==="draw"){if(d.d.pts.length>1){H.drawings.push(d.d);hypoChanged();}renderOverlay();return;}
   if(d.kind==="click"||(d.kind==="entity"&&!d.moved)){d.el?.classList.remove("dragging");openSide(d.type,d.id);return;}
   if(d.kind==="entity"){
     renderOverlay();$("markers").querySelectorAll(".city.drop").forEach(x=>x.classList.remove("drop"));
     if(d.type==="city"){d.ent.x=p.x;d.ent.y=p.y;commit({cities:[d.ent]});return;}
-    if(d.target)return dropMenu(e,d);
-    moveTroop(d.ent,p,d.start);
+    return dropMenu(e,d,p);
   }
 }
 $("stage").addEventListener("pointerup",endPointer);
 $("stage").addEventListener("pointercancel",endPointer);
 
+// While dragging: draw the straight line at once; work out ground routes after the pointer rests briefly.
+let LIVE_T=null;
+function liveRoute(e,a,b,force,col,head){
+  const mode=force?modeOf(force):nearMode();const ev={clientX:e.clientX,clientY:e.clientY};
+  const draw=(t)=>{let extra=lineSvg(a,b,col);
+    if(t&&t.routes)t.routes.slice().reverse().forEach((r,i,arr)=>{const best=i===arr.length-1;
+      extra+=`<polyline points="${r.pts.map(q=>`${q.x*W()},${q.y*Hh()}`).join(" ")}" fill="none" stroke="${best?col:"#e8dcc0"}" stroke-width="${sw(best?4:2)}" stroke-dasharray="${best?"":`${sw(6)} ${sw(5)}`}" opacity="${best?.95:.6}"/>`;});
+    if(DRAG){renderOverlay(extra);showDragTip(ev,head+(t?travelHtml(t,true):travelHtml(null,true)));}};
+  if(mode.air){draw(travelBy(a,b,mode));return;}
+  draw(null);$("dragTip").innerHTML=head+"Finding a ground route…";
+  clearTimeout(LIVE_T);LIVE_T=setTimeout(()=>{if(DRAG)draw(travelBy(a,b,mode));},120);
+}
 function hoverTip(e){
   const mk=e.target.closest&&e.target.closest(".mk");const t=$("hoverTip");
   if(!mk){t.style.display="none";return;}
   const v=V();const ent=(mk.dataset.type==="city"?v.cities:v.troops).find(x=>x.id===mk.dataset.id);if(!ent){t.style.display="none";return;}
-  const c=combat(ent.stats);
+  const c=entCombat(ent);
   t.innerHTML=`<b>${esc(ent.name)}</b> · ${esc(sideName(ent.side_id))}${c.hasUnits?` · CP ${fmtK(c.total)}${c.unknown.length?"+":""}`:""}${ent.status?` · ${esc(ent.status)}`:""}`;
   t.style.display="block";t.style.left=(e.clientX+14)+"px";t.style.top=(e.clientY-30)+"px";
 }
 
-function moveTroop(t,p,from){
-  const tr=travel(from,p,t);const near=nearestCity(p);
-  t.x=p.x;t.y=p.y;
-  commit({troops:[t],log:[`Moved ${t.name}${near?` to near ${near.name}`:""}${tr?` (${fmtDays(tr.force)})`:""}`]});
+function moveTroop(t,p){
+  const near=nearestCity(p);t.x=p.x;t.y=p.y;t.order=null;if(t.status==="Marching")t.status="";
+  commit({troops:[t],log:[`Moved ${t.name}${near?` to near ${near.name}`:""} instantly`]});
 }
-function dropMenu(e,d){
+// After dropping a force: march (takes days on the calendar), move instantly, station, or transfer part.
+function dropMenu(e,d,p){
   const city=d.target,t=d.ent;closeDropMenu();
+  const dest=city?{x:city.x,y:city.y}:p;
+  const routes=routeOptions(t,dest);
   const m=document.createElement("div");m.className="dropmenu";m.id="dropMenu";
-  m.innerHTML=`<div class="dh">${esc(t.name)} → ${esc(city.name)}</div>
-    <button data-a="station">Station in ${esc(city.name)} (join its garrison)</button>
-    <button data-a="part">Transfer part of the force…</button>
-    <button data-a="place">Just move it next to ${esc(city.name)}</button>
+  m.innerHTML=`<div class="dh">${esc(t.name)} → ${esc(city?city.name:"here")}</div>
+    ${routes.length?routes.map((r,i)=>`<button data-a="march" data-i="${i}">March${routes.length>1?`: ${esc(r.name.toLowerCase())}`:""} · arrives ${fmtDate(addDays(curDate(),Math.ceil(r.days)),true)} (${fmtDays(r.days)})${r.note||""}</button>`).join("")
+      :`<div class="cp-note" style="padding:4px">${dayScale()?"No ground route there (blocked by sea or impassable areas).":"Set the map scale to plan marches."}</div>`}
+    ${city?`<button data-a="station">Station in ${esc(city.name)} now (no travel time)</button><button data-a="part">Transfer part of the force…</button>`:""}
+    <button data-a="place">Move ${city?"next to "+esc(city.name):"here"} now (no travel time)</button>
     <button data-a="cancel">Cancel</button>`;
   document.body.appendChild(m);
-  m.style.left=Math.min(e.clientX,innerWidth-250)+"px";m.style.top=Math.min(e.clientY,innerHeight-200)+"px";
-  m.onclick=ev=>{const a=ev.target.dataset.a;if(!a)return;closeDropMenu();
-    if(a==="station")stationIn(t,city,d.start);
+  m.style.left=Math.min(e.clientX,innerWidth-300)+"px";m.style.top=Math.min(e.clientY,innerHeight-m.offsetHeight-10)+"px";
+  m.onclick=ev=>{const btn=ev.target.closest("button");if(!btn)return;const a=btn.dataset.a;closeDropMenu();
+    if(a==="march"){const line=giveOrder(t,dest,routes[+btn.dataset.i],city);commit({troops:[t],log:[line]});}
+    else if(a==="station")stationIn(t,city);
     else if(a==="part"){renderMarkers();openTransfer({type:"troop",id:t.id},{type:"city",id:city.id});}
-    else if(a==="place")moveTroop(t,{x:city.x+0.012,y:city.y-0.012},d.start);
+    else if(a==="place")moveTroop(t,city?{x:city.x+0.012,y:city.y-0.012}:p);
     else renderMarkers();};
 }
 function closeDropMenu(){$("dropMenu")?.remove();}
@@ -990,19 +1158,21 @@ function openSide(type,id,keepScroll){
   if(ent.hidden)h+=`<span class="tag" style="border-color:var(--blood);color:var(--blood-bright)">Hidden from players</span>`;
   h+=`</div>`;
   if(H)h+=`<div class="cp-note" style="text-align:center;color:var(--hypo)">Hypothetical copy</div>`;
-  h+=cpBoxHtml(ent.stats,type==="city"?"City combat power":"Force combat power");
+  if(type==="troop"&&ent.order){h+=orderInfoHtml(ent);if(ed)h+=`<div class="actions" style="margin-top:6px"><button class="mini-btn" id="aHalt">Halt here</button></div>`;}
+  h+=cpBoxHtml(ent,type==="city"?"City combat power":"Force combat power");
   h+=`<div class="sec-h"><span>${type==="city"?"City info":"Composition"}</span>${ed?'<button class="mini-btn" id="addRow">+ Add info</button>':""}</div>`;
   h+=`<div id="rows">${rowsHtml(ent,ed)}</div>`;
-  h+=rationHtml(ent.stats);
+  h+=rationHtml(ent);
   // travel from here to the nearest cities
   const others=V().cities.filter(c=>c.id!==ent.id).map(c=>({c,d:pxDist(ent,c)})).sort((a,b)=>a.d-b.d).slice(0,3);
-  if(others.length&&dayScale()){h+=`<div class="sec-h">Nearest cities</div>`+others.map(o=>`<div class="travel"><b>${esc(o.c.name)}</b>: ${travelHtml(travel(ent,o.c,type==="troop"?ent:null))}</div>`).join("");}
+  if(others.length&&dayScale()){h+=`<div class="sec-h"><span>Nearest cities</span>${type==="city"?nearModeSelect("nearSel"):""}</div>`+others.map(o=>`<div class="travel"><b>${esc(o.c.name)}</b>: ${travelHtml(travel(ent,o.c,type==="troop"?ent:null))}</div>`).join("");}
   if(ed){
     h+=`<div class="actions">`;
     if(type==="city")h+=`<button class="mini-btn go" id="aDeploy">Deploy a force</button><button class="mini-btn" id="aXfer">Transfer troops…</button>`;
     else h+=`<button class="mini-btn go" id="aXfer">Transfer / station…</button><button class="mini-btn" id="aSplit">Split force</button>`;
     h+=`</div>`;
   }
+  if(ent.estimate===undefined)h+=keyFiguresHtml(ent,ed);
   h+=`<div class="sec-h">Notes${ed?" (players can read)":""}</div>`;
   h+=ed?`<textarea class="notes" id="eNotes" placeholder="Visible to players">${esc(ent.notes||"")}</textarea>`:(ent.notes?`<div class="pubnote">${esc(ent.notes)}</div>`:`<div class="cp-note">No notes.</div>`);
   if(ed&&(isDM()||H)){
@@ -1014,19 +1184,23 @@ function openSide(type,id,keepScroll){
       <div class="actions"><button class="mini-btn danger" id="eDel">Delete ${type==="city"?"city marker":"force"}</button></div></details>`;
   }
   inner.innerHTML=h;$("side").classList.add("open");if(keepScroll)inner.scrollTop=scroll;
-  wireSide(type,ent);
+  wireSide(type,ent);wireKeyFigures(ent);
+  if($("aHalt"))$("aHalt").onclick=()=>{ent.order=null;ent.status="Halted";commit({troops:[ent],log:[`${ent.name} halted`]});};
 }
 function kindsFor(ent){return ent&&ent.force_type?KINDS.filter(([k])=>ftype(ent).kinds.includes(k)):KINDS;}
 function rowsHtml(ent,ed){
   const rows=ent.stats||[];const kl=kindsFor(ent);
   if(!rows.length)return `<div class="cp-note">${ed?"No info yet. Use + Add info.":"No info recorded."}</div>`;
+  // key figures add to the first row of each kind they count toward
+  const pk={};peopleAt(ent).forEach(p=>personKinds(p).forEach(k=>pk[k]=(pk[k]||0)+1));const shown=new Set();
+  const plus=r=>{if(!pk[r.kind]||shown.has(r.kind))return"";shown.add(r.kind);return ` <span class="kf-plus" title="Added by key figures">+${pk[r.kind]} key figure${pk[r.kind]===1?"":"s"}</span>`;};
   if(!ed)return rows.map(r=>{const unk=r.value==null||r.value==="";
     const v=unk?"Unknown":(r.kind==="other"?esc(r.value):r.kind==="empress"&&!RULES.empress_stack?(r.value>0?"Active":"None"):fmt(r.value));
-    return `<div class="srow"><span class="k">${esc(r.label)}</span><span class="v${unk?" unknown":""}">${v}</span></div>`;}).join("");
+    return `<div class="srow"><span class="k">${esc(r.label)}${plus(r)}</span><span class="v${unk?" unknown":""}">${v}</span></div>`;}).join("");
   return rows.map((r,i)=>{
     const unk=r.value==null||r.value==="";
     return `<div class="erow" data-i="${i}">
-      <input class="lab" value="${esc(r.label)}" data-f="label" maxlength="80" title="Rename">
+      <span style="display:flex;align-items:center;min-width:0"><input class="lab" value="${esc(r.label)}" data-f="label" maxlength="80" title="Rename">${plus(r)}</span>
       <input class="val" ${r.kind==="other"?'type="text"':'type="number" min="0"'} value="${unk?"":esc(r.value)}" placeholder="Unknown" data-f="value">
       <button class="xbtn" data-f="del" title="Remove this row">×</button>
       <div class="meta"><select data-f="kind" title="What this row counts as">${kl.map(([k,l])=>`<option value="${k}"${k===r.kind?" selected":""}>${l}</option>`).join("")}</select>
@@ -1034,13 +1208,14 @@ function rowsHtml(ent,ed){
       <label class="unk"><input type="checkbox" data-f="unknown"${unk?" checked":""}> Unknown</label></div></div>`;
   }).join("");
 }
-let saveTimer=null;
+let saveTimer=null,PENDING=false;
 function wireSide(type,ent){
   $("sideClose").onclick=closeSide;
+  if($("nearSel"))$("nearSel").onchange=e=>{NEAR_MODE=e.target.value;lsSet("wm_near_mode",NEAR_MODE);openSide(type,ent.id,true);};
   if(!canEdit())return;
   const save=(log)=>{clearTimeout(saveTimer);renderMarkers();
     const payload=type==="city"?{cities:[ent]}:{troops:[ent]};if(log)payload.log=[log];
-    saveTimer=setTimeout(()=>commit(payload),log?0:350);};
+    PENDING=true;saveTimer=setTimeout(()=>{PENDING=false;commit(payload);},log?0:350);};
   const rerender=()=>openSide(type,ent.id,true);
   $("eName").onchange=e=>{const old=ent.name;ent.name=e.target.value.trim()||old;save(old!==ent.name?`Renamed ${old} to ${ent.name}`:null);rerender();};
   $("eSide").onchange=e=>{ent.side_id=e.target.value||null;save(`${ent.name} now belongs to ${sideName(ent.side_id)}`);rerender();};
@@ -1074,8 +1249,9 @@ function wireSide(type,ent){
   if($("aSplit"))$("aSplit").onclick=()=>openTransfer({type,id:ent.id},{type:"new"});
   if($("eDel"))$("eDel").onclick=async()=>{
     if(!confirm(`Delete ${ent.name}? ${H?"(hypothetical only)":"This can't be undone."}`))return;
+    const ps=peopleAt(ent);ps.forEach(p=>{p.city_id=null;p.troop_id=null;});
     const list=type==="city"?V().cities:V().troops;list.splice(list.indexOf(ent),1);closeSide();renderMarkers();
-    await commit(type==="city"?{delete_cities:[ent.id],log:[`Deleted city ${ent.name}`]}:{delete_troops:[ent.id],log:[`Disbanded/removed force ${ent.name}`]});
+    await commit(type==="city"?{people:ps,delete_cities:[ent.id],log:[`Deleted city ${ent.name}`]}:{people:ps,delete_troops:[ent.id],log:[`Disbanded/removed force ${ent.name}`]});
   };
 }
 function openAddRow(ent,done){
@@ -1126,6 +1302,9 @@ function openTransfer(from,to){
       <div class="ffield" id="xSpeedW"><label>Speed stat (1–5)</label><select id="xSpeed">${[1,2,3,4,5].map(n=>`<option${n===(from.type==="troop"?src.speed||3:3)?" selected":""}>${n}</option>`).join("")}</select></div></div>
     <div style="margin-top:12px">${items.map(it=>`<div class="xfer-row"><span>${esc(it.label)}</span><span class="have">of ${fmt(it.have)}</span><input type="number" min="0" max="${it.have}" data-k="${it.kind}" data-label="${esc(it.label)}" placeholder="0"></div>`).join("")}</div>
     <div style="margin-top:6px;display:flex;gap:6px"><button class="mini-btn" id="xAll">All</button><button class="mini-btn" id="xHalf">Half</button><button class="mini-btn" id="xNone">None</button></div>
+    ${peopleAt(src).length?`<div class="sec-h" style="margin-top:12px">Key figures going too</div>${peopleAt(src).map(p=>`<label class="check"><input type="checkbox" class="xPerson" value="${p.id}"> ${esc(p.name)} ${tagChips(p.tags)}</label>`).join("")}`:""}
+    <label class="check" id="xMarchW" style="margin-top:10px"><input type="checkbox" id="xMarch" checked> March there (leaves now and joins the garrison when it arrives)</label>
+    <div class="ffield" id="xMSpeedW" style="margin-top:6px;max-width:200px"><label>Air speed for the march (1–5)</label><select id="xMSpeed">${[1,2,3,4,5].map(n=>`<option${n===(from.type==="troop"?src.speed||3:3)?" selected":""}>${n}</option>`).join("")}</select></div>
     ${from.type==="troop"?`<label class="check" style="margin-top:10px"><input type="checkbox" id="xDisband"> Remove ${esc(src.name)} from the map if nothing is left</label>`:""}
     <div class="cp-note" id="xInfo" style="margin-top:10px"></div>
     <div class="modal-foot"><span class="err" id="xErr"></span><button class="mini-btn" onclick="closeModal()">Cancel</button><button class="mini-btn go" id="xGo">Move</button></div>`,true);
@@ -1139,15 +1318,23 @@ function openTransfer(from,to){
     const al=allowed();
     inputs.forEach(i=>{const ok=!al||al.includes(i.dataset.k);i.closest(".xfer-row").style.display=ok?"":"none";if(!ok)i.value="";});
     let info="";
+    const toCity=!isNew&&$("xTo").value.startsWith("city:");$("xMarchW").style.display=toCity?"":"none";
+    const marching=toCity&&$("xMarch").checked;
+    const airMoving=inputs.some(i=>+i.value>0&&["dragon","flier"].includes(typeForKind(i.dataset.k)));
+    $("xMSpeedW").style.display=marching&&airMoving?"":"none";
+    $("xGo").textContent=marching?"Send":"Move now";
     if(!isNew){const [t,id]=$("xTo").value.split(":");const d=findEnt(t,id);
       const mv=inputs.filter(i=>+i.value>0).map(i=>({kind:i.dataset.k,label:i.dataset.label}));
-      info=`Travel: ${travelHtml(travel(src,d,from.type==="troop"?src:null))}`;
+      if(marching){const types=[...new Set(inputs.filter(i=>+i.value>0).map(i=>typeForKind(i.dataset.k)).filter(Boolean))];
+        info=types.length?types.map(ft=>{const r=routeOptions({x:src.x,y:src.y,force_type:ft,speed:+$("xMSpeed").value},d)[0];
+          return `${FORCE_TYPES[ft].icon} ${FORCE_TYPES[ft].label}: ${r?`arrives <b>${fmtDate(addDays(curDate(),Math.ceil(r.days)),true)}</b> (${fmtDays(r.days)})`:'<span style="color:var(--blood-bright)">no route</span>'}`;}).join("<br>")+(types.length>1?"<br>Mixed forces aren't allowed, so each unit type marches as its own force.":""):"Enter numbers to see arrival dates.";}
+      else info=`Instant move. Normal travel: ${travelHtml(travel(src,d,from.type==="troop"?src:null))}`;
       const unk=mv.filter(m=>{const r=d.stats.find(r=>r.kind===m.kind);return r&&(r.value==null||r.value==="");});
       if(unk.length)info+=`<br><span style="color:var(--blood-bright)">${esc(d.name)}'s ${unk.map(u=>esc(KIND_LABEL[u.kind])).join(", ")} ${unk.length===1?"is":"are"} Unknown; ${unk.length===1?"it":"they"} will be set to just the number moved.</span>`;
     }
     $("xInfo").innerHTML=info;
   };
-  inputs.forEach(i=>i.oninput=upd);$("xTo").onchange=upd;if($("xType"))$("xType").onchange=upd;
+  inputs.forEach(i=>i.oninput=upd);$("xTo").onchange=upd;if($("xType"))$("xType").onchange=upd;$("xMarch").onchange=upd;$("xMSpeed").onchange=upd;
   const vis=()=>inputs.filter(i=>i.closest(".xfer-row").style.display!=="none");
   $("xAll").onclick=()=>{vis().forEach(i=>i.value=i.max);upd();};
   $("xHalf").onclick=()=>{vis().forEach(i=>i.value=Math.floor(i.max/2));upd();};
@@ -1158,38 +1345,250 @@ function openTransfer(from,to){
     const moves=inputs.filter(i=>i.closest(".xfer-row").style.display!=="none").map(i=>({kind:i.dataset.k,label:i.dataset.label,n:Math.min(+i.max,Math.max(0,parseInt(i.value)||0))})).filter(m=>m.n>0);
     if(!moves.length)return $("xErr").textContent="Enter how many to move";
     const toV=$("xTo").value;let dest,isNew=false;
+    const pickedPeople=[...document.querySelectorAll(".xPerson:checked")].map(c=>(V().people||[]).find(p=>p.id===c.value)).filter(Boolean);
+    if(toV.startsWith("city:")&&$("xMarch").checked){
+      const city=findEnt("city",toV.slice(5));const groups={};
+      moves.forEach(m=>{const ft=typeForKind(m.kind)||"_any";(groups[ft]=groups[ft]||[]).push(m);});
+      if(groups._any){const first=Object.keys(groups).find(k=>k!=="_any")||"ground";(groups[first]=groups[first]||[]).push(...groups._any);delete groups._any;}
+      const made=[],lines=[];
+      for(const [ft,ms] of Object.entries(groups)){
+        const f={id:uid(),name:`${src.name} → ${city.name}${Object.keys(groups).length>1?` (${FORCE_TYPES[ft].short})`:""}`,x:src.x,y:src.y,side_id:src.side_id,force_type:ft,speed:+$("xMSpeed").value,status:"",hidden:src.hidden,stats:[],notes:"",dm_notes:""};
+        const r=routeOptions(f,city)[0];if(!r)return $("xErr").textContent=`No ${FORCE_TYPES[ft].label.toLowerCase()} route to ${city.name}`;
+        ms.forEach(m=>{takeFrom(src,m.kind,m.n);giveTo(f,m.kind,m.n,m.label);});
+        lines.push(giveOrder(f,city,r,city));made.push(f);
+      }
+      pickedPeople.forEach(p=>{const g=made.find(f=>f.force_type===forceTypeForPerson(p))||made[0];p.city_id=null;p.troop_id=g.id;});
+      made.forEach(f=>V().troops.push(f));
+      closeModal();
+      await commit({[V().cities.includes(src)?"cities":"troops"]:[src],troops:V().cities.includes(src)?made:[src,...made],people:pickedPeople,log:lines});
+      openSide("troop",made[0].id);return;
+    }
     if(toV==="new"){isNew=true;
       const off=from.type==="city"?{x:src.x+0.015,y:src.y+0.015}:{x:src.x+0.012,y:src.y};
       dest={id:uid(),name:$("xNewName").value.trim()||(from.type==="city"?`${src.name} detachment`:`${src.name} (split)`),x:off.x,y:off.y,side_id:src.side_id,force_type:$("xType").value,speed:+$("xSpeed").value,status:from.type==="city"?"Marching":src.status||"",hidden:src.hidden,stats:[],notes:"",dm_notes:""};
       V().troops.push(dest);
     }else{const [t,id]=toV.split(":");dest=findEnt(t,id);}
     moves.forEach(m=>{takeFrom(src,m.kind,m.n);giveTo(dest,m.kind,m.n,m.label);});
+    pickedPeople.forEach(p=>{p.city_id=V().cities.includes(dest)?dest.id:null;p.troop_id=V().troops.includes(dest)?dest.id:null;});
     const what=moves.map(m=>`${fmt(m.n)} ${m.label}`).join(", ");
     const payload={cities:[],troops:[],delete_troops:[],log:[`${isNew?(from.type==="city"?"Deployed":"Split off"):"Moved"} ${what} from ${src.name} ${isNew?"as":"to"} ${dest.name}`]};
     [src,dest].forEach(x=>{(V().cities.includes(x)?payload.cities:payload.troops).push(x);});
     if(from.type==="troop"&&$("xDisband")?.checked&&!UNIT_KINDS.some(k=>sumKind(src.stats,k).known>0)){
       V().troops.splice(V().troops.indexOf(src),1);payload.troops=payload.troops.filter(x=>x!==src);payload.delete_troops.push(src.id);payload.log.push(`${src.name} merged in and left the map`);
     }
+    payload.people=pickedPeople;
     closeModal();renderMarkers();
     await commit(payload);
     openSide(isNew?"troop":(V().cities.includes(dest)?"city":"troop"),dest.id);
   };
 }
-async function stationIn(t,city,from){
-  const tr=travel(from,city,t);
+async function stationIn(t,city){
+  const {unk,wasUnknown,moved}=mergeForce(t,city);
+  if(SEL&&SEL.id===t.id)SEL={type:"city",id:city.id};
+  renderMarkers();
+  await commit({cities:[city],people:moved,delete_troops:[t.id],log:[`${t.name} stationed in ${city.name} instantly${unk.length?`; unknown numbers not added: ${unk.join(", ")}`:""}`]});
+  if(unk.length)toast(`Some of ${t.name}'s numbers were Unknown, so they weren't added to ${city.name}`,4500);
+  else if(wasUnknown.length)toast(`${city.name}'s ${wasUnknown.join(", ")} was Unknown, so it now shows only ${t.name}'s numbers`,5000);
+  openSide("city",city.id);
+}
+
+/* ============================================================
+   Undo (Ctrl+Z)
+   Real map: each save remembers what the server had before, and undo writes that back.
+   Hypothetical: each change keeps a snapshot of the plan.
+   ============================================================ */
+let BASE={cities:{},troops:{},people:{}},UNDO=[],HUNDO=[],HSNAP=null;
+function snapBase(){BASE={cities:Object.fromEntries(S.cities.map(x=>[x.id,clone(x)])),troops:Object.fromEntries(S.troops.map(x=>[x.id,clone(x)])),people:Object.fromEntries((S.people||[]).map(x=>[x.id,clone(x)])),date:today()};}
+function undoEntryFor(pl){
+  const e={label:(pl.log&&pl.log[0])||"Edit",restore:{cities:[],troops:[],people:[]},remove:{cities:[],troops:[],people:[]},date:pl.date?BASE.date:null};
+  ["cities","troops","people"].forEach(k=>{
+    (pl[k]||[]).forEach(x=>{if(BASE[k][x.id])e.restore[k].push(clone(BASE[k][x.id]));else e.remove[k].push(x.id);});
+    (pl["delete_"+k]||[]).forEach(id=>{if(BASE[k][id])e.restore[k].push(clone(BASE[k][id]));});
+  });
+  return e;
+}
+async function undo(){
+  if(H){if(!HUNDO.length)return toast("Nothing to undo in this plan");const keepDraw=H.drawings;H=HUNDO.pop();HSNAP=clone(H);saveHypoLocal();closeSide();renderAll();toast("Undone");return;}
+  if(!isDM())return;
+  const e=UNDO.pop();if(!e)return toast("Nothing to undo");
+  saving++;
+  try{
+    await api("commit",{map_id:S.map.id,cities:e.restore.cities.map(x=>({...x,map_id:S.map.id})),troops:e.restore.troops.map(x=>({...x,map_id:S.map.id})),
+      people:e.restore.people,delete_cities:e.remove.cities,delete_troops:e.remove.troops,delete_people:e.remove.people,date:e.date,log:[`Undid: ${e.label}`]});
+    toast("Undone: "+e.label,3000);
+  }catch(err){toast("Couldn't undo: "+err.message,4500);}
+  saving--;await loadState();
+}
+function hypoChanged(){if(!H)return;if(HSNAP)HUNDO.push(HSNAP);if(HUNDO.length>60)HUNDO.shift();HSNAP=clone(H);saveHypoLocal();}
+
+/* ============================================================
+   Marching orders
+   A force with an order moves along its route as the calendar advances, and joins the
+   destination city's garrison when it arrives.
+   ============================================================ */
+function pathLen(pts){let L=0;for(let i=1;i<pts.length;i++)L+=pxDist(pts[i-1],pts[i]);return L;}
+function alongPath(pts,f){
+  if(f<=0)return{pt:pts[0],idx:0};const L=pathLen(pts);let want=Math.min(1,f)*L;
+  for(let i=1;i<pts.length;i++){const d=pxDist(pts[i-1],pts[i]);if(want<=d||i===pts.length-1){const t=d?Math.min(1,want/d):1;
+    return{pt:{x:pts[i-1].x+(pts[i].x-pts[i-1].x)*t,y:pts[i-1].y+(pts[i].y-pts[i-1].y)*t},idx:i};}want-=d;}
+  return{pt:pts[pts.length-1],idx:pts.length-1};
+}
+const curDate=()=>H?(H.date||today()):today();
+const arrivalDate=o=>addDays(o.depart,Math.ceil(o.days-1e-9));
+function routeOptions(t,dest){
+  const mode=modeOf(t);const r=travelBy(t,dest,mode);if(!r)return[];
+  if(mode.air)return[{name:"Direct flight",days:r.days,pts:[{x:t.x,y:t.y},{x:dest.x,y:dest.y}]}];
+  return(r.routes||[]).map(x=>({name:x.name,days:x.days,pts:x.pts.map(q=>({x:q.x,y:q.y})),note:routeNote(x)}));
+}
+function giveOrder(t,dest,route,destCity){
+  t.order={from:{x:t.x,y:t.y},to:{x:dest.x,y:dest.y},pts:route.pts,days:Math.max(0.01,route.days),depart:curDate(),dest_city:destCity?destCity.id:null,route:route.name};
+  t.status="Marching";
+  return `${t.name} marches to ${destCity?destCity.name:"open ground"} (${route.name.toLowerCase()}), arriving ${fmtDate(arrivalDate(t.order),true)} (${fmtDays(route.days)})`;
+}
+function orderInfoHtml(t){
+  const o=t.order;if(!o)return"";
+  const el=Math.max(0,dayDiff(o.depart,curDate())),dest=o.dest_city?findEnt("city",o.dest_city):null;
+  return `<div class="pubnote" style="border-color:var(--gold-dim)"><b>Marching</b> to ${esc(dest?dest.name:"a point on the map")} by ${esc((o.route||"").toLowerCase())}.<br>
+    Left ${fmtDate(o.depart,true)} · arrives <b>${fmtDate(arrivalDate(o),true)}</b> · day ${Math.min(el,Math.ceil(o.days))} of ${Math.ceil(o.days)}</div>`;
+}
+// Move everything in force t into city c (numbers and key figures). Returns warnings.
+function mergeForce(t,city){
+  const v=V();
   const known=UNIT_KINDS.concat(["stormwardens","ration_store"]).map(k=>({k,x:sumKind(t.stats,k)})).filter(o=>o.x.present);
   const wasUnknown=known.filter(o=>o.x.known>0&&city.stats.some(r=>r.kind===o.k&&(r.value==null||r.value===""))).map(o=>KIND_LABEL[o.k]);
   known.forEach(o=>{if(o.x.known>0)giveTo(city,o.k,o.x.known,(t.stats.find(r=>r.kind===o.k)||{}).label);
     else if(o.x.unknown.length&&!city.stats.some(r=>r.kind===o.k))city.stats.push({id:rid(),label:KIND_LABEL[o.k],kind:o.k,value:null,hidden:false});});
   const unk=known.filter(o=>o.x.unknown.length).map(o=>KIND_LABEL[o.k]);
-  V().troops.splice(V().troops.indexOf(t),1);
-  if(SEL&&SEL.id===t.id)SEL={type:"city",id:city.id};
-  renderMarkers();
-  await commit({cities:[city],delete_troops:[t.id],log:[`${t.name} stationed in ${city.name}${tr?` (${fmtDays(tr.force)})`:""}${unk.length?`; unknown numbers not added: ${unk.join(", ")}`:""}`]});
-  if(unk.length)toast(`Some of ${t.name}'s numbers were Unknown, so they weren't added to ${city.name}`,4500);
-  else if(wasUnknown.length)toast(`${city.name}'s ${wasUnknown.join(", ")} was Unknown, so it now shows only ${t.name}'s numbers`,5000);
-  openSide("city",city.id);
+  const moved=peopleAt(t);moved.forEach(p=>{p.troop_id=null;p.city_id=city.id;});
+  v.troops.splice(v.troops.indexOf(t),1);
+  return{unk,wasUnknown,moved};
 }
+async function advanceDays(n){
+  const v=V();const nd=addDays(curDate(),n);
+  const pl={cities:[],troops:[],people:[],delete_troops:[],log:[]};
+  const add=(k,x)=>{if(!pl[k].includes(x))pl[k].push(x);};
+  for(const t of [...v.troops]){
+    const o=t.order;if(!o||!o.pts||o.pts.length<2)continue;
+    const f=Math.max(0,dayDiff(o.depart,nd)/o.days);
+    if(f>=1){
+      const city=o.dest_city&&v.cities.find(c=>c.id===o.dest_city);
+      if(city){const r=mergeForce(t,city);add("cities",city);r.moved.forEach(p=>add("people",p));pl.delete_troops.push(t.id);
+        pl.log.push(`${t.name} arrived at ${city.name} and joined its garrison${r.unk.length?` (Unknown numbers not added: ${r.unk.join(", ")})`:""}`);
+        if(SEL&&SEL.id===t.id)SEL={type:"city",id:city.id};}
+      else{t.x=o.to.x;t.y=o.to.y;t.order=null;t.status="";add("troops",t);pl.log.push(`${t.name} reached its destination`);}
+    }else{const q=alongPath(o.pts,f).pt;t.x=q.x;t.y=q.y;add("troops",t);}
+  }
+  if(H){H.date=nd;pl.log=[];await commit(pl);toast(`Plan date: ${fmtDate(nd)}`);return;}
+  pl.date=nd;pl.log.unshift(`Date changed to ${fmtDate(nd)}`);
+  await commit(pl);
+  const arrivals=pl.log.length-1;
+  toast(`${fmtDate(nd)}${arrivals?` · ${arrivals} arrival${arrivals===1?"":"s"}`:""}`,3500);
+}
+function orderLinesSvg(){
+  let s="";
+  V().troops.forEach(t=>{const o=t.order;if(!o||!o.pts||o.pts.length<2)return;
+    const f=Math.max(0,dayDiff(o.depart,curDate())/o.days);const {pt,idx}=alongPath(o.pts,f);
+    const rest=[pt,...o.pts.slice(idx)];const col=sideColor(t.side_id),end=o.pts[o.pts.length-1];
+    s+=`<polyline points="${rest.map(q=>`${q.x*W()},${q.y*Hh()}`).join(" ")}" fill="none" stroke="${col}" stroke-width="${sw(3)}" stroke-dasharray="${sw(7)} ${sw(6)}" stroke-linecap="round" opacity=".95"><animate attributeName="stroke-dashoffset" from="${sw(26)}" to="0" dur="1s" repeatCount="indefinite"/></polyline>`;
+    s+=`<circle cx="${end.x*W()}" cy="${end.y*Hh()}" r="${sw(7)}" fill="none" stroke="${col}" stroke-width="${sw(2)}"><animate attributeName="r" values="${sw(5)};${sw(10)};${sw(5)}" dur="1.6s" repeatCount="indefinite"/></circle>`;
+    s+=`<text x="${end.x*W()+(+sw(10))}" y="${end.y*Hh()-(+sw(8))}" font-size="${sw(12)}" fill="#fff" stroke="#000" stroke-width="${sw(3)}" paint-order="stroke" font-family="Cinzel,serif">${esc(fmtDate(arrivalDate(o),true))}</text>`;
+  });
+  return s;
+}
+
+/* ============================================================
+   Key figures (people)
+   ============================================================ */
+function locationOptions(sel){
+  const v=V();return `<option value="">Nowhere (unassigned)</option><optgroup label="Cities">${v.cities.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<option value="city:${c.id}"${sel==="city:"+c.id?" selected":""}>${esc(c.name)}</option>`).join("")}</optgroup>
+    <optgroup label="Forces">${v.troops.filter(t=>t.estimate===undefined).map(t=>`<option value="troop:${t.id}"${sel==="troop:"+t.id?" selected":""}>${esc(t.name)}</option>`).join("")}</optgroup>`;
+}
+const locOf=p=>p.city_id?"city:"+p.city_id:p.troop_id?"troop:"+p.troop_id:"";
+const locName=p=>{const c=p.city_id&&findEnt("city",p.city_id),t=p.troop_id&&findEnt("troop",p.troop_id);return c?c.name:t?t.name:"Unassigned";};
+function tagChips(tags){return(tags||[]).map(t=>`<span class="tag dim" style="margin:1px 2px">${esc(t)}</span>`).join("");}
+function keyFiguresHtml(ent,ed){
+  const ps=peopleAt(ent);
+  let h=`<div class="sec-h"><span>Key figures</span>${ed?'<button class="mini-btn" id="addPerson">+ Add person</button>':""}</div>`;
+  if(!ps.length)return h+`<div class="cp-note">${ed?"Nobody recorded here yet.":"No key figures known here."}</div>`;
+  return h+ps.map(p=>`<div class="srow${p.hidden?" hidrow":""}" style="grid-template-columns:1fr auto"><span><b style="color:var(--parch)">${esc(p.name)}</b>${p.side_id&&p.side_id!==ent.side_id?` <span style="color:${sideColor(p.side_id)};font-size:.8rem">(${esc(sideName(p.side_id))})</span>`:""}<br>${tagChips(p.tags)}</span>
+    ${ed?`<span style="display:flex;gap:4px"><button class="mini-btn" data-pmove="${p.id}">Transfer</button><button class="mini-btn" data-pedit="${p.id}">Edit</button></span>`:""}</div>`).join("");
+}
+function wireKeyFigures(ent){
+  if($("addPerson"))$("addPerson").onclick=()=>openPerson(null,ent);
+  document.querySelectorAll("[data-pedit]").forEach(b=>b.onclick=()=>openPerson((V().people||[]).find(p=>p.id===b.dataset.pedit),ent));
+  document.querySelectorAll("[data-pmove]").forEach(b=>b.onclick=()=>openPersonTransfer((V().people||[]).find(p=>p.id===b.dataset.pmove)));
+}
+function openPerson(p,at){
+  const isNew=!p;
+  p=p?p:{id:uid(),name:"",side_id:at?.side_id||null,tags:[],city_id:at&&V().cities.includes(at)?at.id:null,troop_id:at&&V().troops.includes(at)?at.id:null,hidden:false,notes:"",dm_notes:""};
+  const tags=new Set(p.tags||[]);
+  const draw=()=>{
+    openModal(`<h3>${isNew?"Add a key figure":"Edit "+esc(p.name)}</h3>
+      <div class="fgrid"><div class="ffield"><label>Name</label><input id="pnName" maxlength="80" value="${esc(p.name)}" placeholder="e.g. Braxen Thyr"></div>
+      <div class="ffield"><label>Side</label><select id="pnSide"><option value="">Unaligned</option>${S.sides.map(s=>`<option value="${s.id}"${s.id===p.side_id?" selected":""}>${esc(s.name)}</option>`).join("")}</select></div>
+      <div class="ffield full"><label>Tags</label><div id="pnTags" style="display:flex;flex-wrap:wrap;gap:5px">${[...new Set([...TAG_SUGGEST,...tags])].map(t=>`<button class="chip${tags.has(t)?" on":""}" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+        <input id="pnCustom" class="inp" style="margin-top:6px" placeholder="Add another tag and press Enter"></div>
+      <div class="ffield full"><label>Location</label><select id="pnLoc">${locationOptions(locOf(p))}</select></div>
+      <div class="ffield full"><label>Notes (players can read if they can see this person)</label><textarea class="notes" id="pnNotes">${esc(p.notes||"")}</textarea></div>
+      ${isDM()?`<div class="ffield full"><label style="color:var(--blood-bright)">DM notes</label><textarea class="notes dm" id="pnDm">${esc(p.dm_notes||"")}</textarea></div>
+      <label class="check"><input type="checkbox" id="pnHid"${p.hidden?" checked":""}> Hide from players</label>`:""}</div>
+      <p class="cp-note">Rider, Extraordinary, Golden One, Stormwarden, Flier, Major and Infantry tags add to the numbers where this person is. Other tags are labels only.</p>
+      <div class="modal-foot"><span class="err" id="pnErr"></span>${isNew?"":'<button class="mini-btn danger" id="pnDel">Remove</button>'}<button class="mini-btn" onclick="closeModal()">Cancel</button><button class="mini-btn go" id="pnGo">${isNew?"Add":"Save"}</button></div>`,true);
+    const keep=()=>{p.name=$("pnName").value;p.side_id=$("pnSide").value||null;};
+    document.querySelectorAll("#pnTags [data-tag]").forEach(b=>b.onclick=()=>{keep();const t=b.dataset.tag;tags.has(t)?tags.delete(t):tags.add(t);draw();});
+    $("pnCustom").onkeydown=e=>{if(e.key==="Enter"&&e.target.value.trim()){e.preventDefault();keep();tags.add(e.target.value.trim().slice(0,40));draw();}};
+    $("pnGo").onclick=async()=>{
+      if(!$("pnName").value.trim())return $("pnErr").textContent="Enter a name";
+      keep();p.name=p.name.trim();p.tags=[...tags];const [lt,lid]=($("pnLoc").value||":").split(":");p.city_id=lt==="city"?lid:null;p.troop_id=lt==="troop"?lid:null;
+      p.notes=$("pnNotes").value;if($("pnDm"))p.dm_notes=$("pnDm").value;if($("pnHid"))p.hidden=$("pnHid").checked;
+      if(isNew)(V().people=V().people||[]).push(p);
+      closeModal();await commit({people:[p],log:[`${isNew?"Added":"Updated"} ${p.name}${p.tags.length?` (${p.tags.join(", ")})`:""} at ${locName(p)}`]});reopen();
+    };
+    if($("pnDel"))$("pnDel").onclick=async()=>{if(!confirm(`Remove ${p.name}?`))return;const l=V().people;l.splice(l.indexOf(p),1);closeModal();
+      await commit({delete_people:[p.id],log:[`Removed ${p.name}`]});reopen();};
+  };
+  draw();
+}
+function reopen(){renderAll();if(SEL)openSide(SEL.type,SEL.id,true);}
+// Move a person: instantly, or as a small marching party that arrives on its own.
+function forceTypeForPerson(p){const k=personKinds(p);return k.has("riders")?"dragon":k.has("fliers")?"flier":"ground";}
+function openPersonTransfer(p){
+  const here=p.city_id?findEnt("city",p.city_id):p.troop_id?findEnt("troop",p.troop_id):null;
+  openModal(`<h3>Transfer ${esc(p.name)}</h3><p class="sub">Now at ${esc(locName(p))}.</p>
+    <div class="ffield"><label>To</label><select id="ptTo">${locationOptions("")}</select></div>
+    <label class="check" style="margin-top:10px"><input type="checkbox" id="ptMarch"${here?" checked":""}${here?"":" disabled"}> Travel there (a party leaves now and arrives on its own)</label>
+    <div class="fgrid" id="ptParty" style="margin-top:8px"><div class="ffield"><label>Travels as</label><select id="ptType">${Object.entries(FORCE_TYPES).map(([k,v])=>`<option value="${k}"${k===forceTypeForPerson(p)?" selected":""}>${v.icon} ${v.label}</option>`).join("")}</select></div>
+      <div class="ffield"><label>Speed (air)</label><select id="ptSpeed">${[1,2,3,4,5].map(n=>`<option${n===3?" selected":""}>${n}</option>`).join("")}</select></div></div>
+    <div class="cp-note" id="ptInfo" style="margin-top:8px"></div>
+    <div class="modal-foot"><button class="mini-btn" onclick="closeModal()">Cancel</button><button class="mini-btn go" id="ptGo">Transfer</button></div>`);
+  const upd=()=>{const [lt,lid]=($("ptTo").value||":").split(":");const d=lt?findEnt(lt,lid):null;const march=$("ptMarch").checked&&here&&d&&lt==="city";
+    $("ptParty").style.display=march?"":"none";
+    if(march){const fake={x:here.x,y:here.y,force_type:$("ptType").value,speed:+$("ptSpeed").value};const r=routeOptions(fake,d)[0];
+      $("ptInfo").innerHTML=r?`Arrives ${fmtDate(addDays(curDate(),Math.ceil(r.days)),true)} (${fmtDays(r.days)}, ${esc(r.name.toLowerCase())})`:'<span style="color:var(--blood-bright)">No route for this travel type.</span>';}
+    else $("ptInfo").textContent=d&&lt==="troop"?"Joins the force immediately.":d?"Moves instantly.":"";};
+  ["ptTo","ptMarch","ptType","ptSpeed"].forEach(id=>$(id).onchange=upd);upd();
+  $("ptGo").onclick=async()=>{
+    const [lt,lid]=($("ptTo").value||":").split(":");const d=lt?findEnt(lt,lid):null;
+    if($("ptMarch").checked&&here&&d&&lt==="city"){
+      const party={id:uid(),name:`${p.name}'s party`,x:here.x,y:here.y,side_id:p.side_id,force_type:$("ptType").value,speed:+$("ptSpeed").value,status:"",hidden:p.hidden,stats:[],notes:"",dm_notes:""};
+      const r=routeOptions(party,d)[0];if(!r)return toast("No route for this travel type");
+      const line=giveOrder(party,d,r,d);V().troops.push(party);p.city_id=null;p.troop_id=party.id;
+      closeModal();await commit({troops:[party],people:[p],log:[line]});reopen();return;}
+    p.city_id=lt==="city"?lid:null;p.troop_id=lt==="troop"?lid:null;
+    closeModal();await commit({people:[p],log:[`${p.name} moved to ${locName(p)}`]});reopen();
+  };
+}
+$("btnPeople").onclick=()=>{
+  const v=V();const ps=(v.people||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
+  const groups=[...S.sides.map(s=>({id:s.id,name:s.name,color:s.color})),{id:null,name:"Unaligned",color:"#8a8a8a"}];
+  openModal(`<h3>Key figures</h3>${canEdit()?'<button class="mini-btn go" id="kfAdd" style="margin-bottom:10px">+ Add person</button>':""}
+    ${groups.map(g=>{const list=ps.filter(p=>(p.side_id||null)===g.id);if(!list.length)return"";
+      return `<div class="side-card" style="--sc:${g.color}"><h4>${esc(g.name)} <span>${list.length}</span></h4><div class="list">${list.map(p=>`<button data-pid="${p.id}"><span>${esc(p.name)} ${tagChips(p.tags)}</span><span>${esc(locName(p))}</span></button>`).join("")}</div></div>`;}).join("")||'<div class="cp-note">No key figures yet. Open a city and use + Add person.</div>'}
+    <div class="modal-foot"><button class="mini-btn" onclick="closeModal()">Close</button></div>`,true);
+  if($("kfAdd"))$("kfAdd").onclick=()=>openPerson(null,null);
+  document.querySelectorAll("[data-pid]").forEach(b=>b.onclick=()=>{const p=ps.find(x=>x.id===b.dataset.pid);const t=p.city_id?"city":p.troop_id?"troop":null;
+    const e=t&&findEnt(t,p.city_id||p.troop_id);closeModal();if(e){flyTo(e);openSide(t,e.id);}else if(canEdit())openPerson(p,null);});
+};
 
 /* ============================================================
    Hypothetical mode (kept in this browser only)
@@ -1199,24 +1598,25 @@ function enterHypo(){
   if(!S.map)return;
   let saved=null;try{saved=JSON.parse(lsGet(hypoKey())||"null");}catch(e){}
   if(saved&&saved.rev===S.rev){H=saved;toast("Restored your hypothetical plan");}
-  else H={rev:S.rev,cities:clone(S.cities),troops:clone(S.troops),drawings:saved?.drawings||[]};
+  else H={rev:S.rev,cities:clone(S.cities),troops:clone(S.troops),people:clone(S.people||[]),date:today(),drawings:saved?.drawings||[]};
+  H.people=H.people||clone(S.people||[]);H.date=H.date||today();HUNDO=[];HSNAP=clone(H);
   closeSide();renderAll();
 }
 function saveHypoLocal(){if(H)lsSet(hypoKey(),JSON.stringify(H));}
 function exitHypo(silent){if(!silent&&H)saveHypoLocal();H=null;if(TOOL==="pen"||TOOL==="arrow")TOOL="select";closeSide();renderAll();}
 $("btnHypo").onclick=()=>H?exitHypo():enterHypo();
 $("hypoExit").onclick=()=>exitHypo();
-$("hypoReset").onclick=()=>{if(!confirm("Throw away this plan (moves and drawings) and start again from the real map?"))return;lsSet(hypoKey(),null);H={rev:S.rev,cities:clone(S.cities),troops:clone(S.troops),drawings:[]};closeSide();renderAll();};
+$("hypoReset").onclick=()=>{if(!confirm("Throw away this plan (moves and drawings) and start again from the real map?"))return;lsSet(hypoKey(),null);H={rev:S.rev,cities:clone(S.cities),troops:clone(S.troops),people:clone(S.people||[]),date:today(),drawings:[]};HUNDO=[];HSNAP=clone(H);closeSide();renderAll();};
 $("hypoApply").onclick=async()=>{
   const diff=(real,hyp)=>{const byId=Object.fromEntries(real.map(x=>[x.id,JSON.stringify(x)]));
     return{changed:hyp.filter(x=>byId[x.id]!==JSON.stringify(x)),deleted:real.filter(x=>!hyp.some(h=>h.id===x.id)).map(x=>x.id)};};
-  const c=diff(S.cities,H.cities),t=diff(S.troops,H.troops);
-  const n=c.changed.length+c.deleted.length+t.changed.length+t.deleted.length;
+  const c=diff(S.cities,H.cities),t=diff(S.troops,H.troops),pp=diff(S.people||[],H.people||[]);
+  const n=c.changed.length+c.deleted.length+t.changed.length+t.deleted.length+pp.changed.length+pp.deleted.length;
   if(!n)return toast("Nothing in the plan differs from the real map");
   if(H.rev!==S.rev&&!confirm("The real map changed since you started this plan. Applying it will overwrite those cities and forces with your plan's version. Continue?"))return;
-  if(!confirm(`Apply ${n} change${n===1?"":"s"} to the real map? Players will see them. Drawings stay in the plan only.`))return;
+  if(!confirm(`Apply ${n} change${n===1?"":"s"} to the real map? Players will see them. Drawings and the plan's date stay in the plan only.`))return;
   const plan=H;H=null;
-  const ok=await (async()=>{saving++;try{await api("commit",{map_id:S.map.id,cities:c.changed.map(x=>({...x,map_id:S.map.id})),troops:t.changed.map(x=>({...x,map_id:S.map.id})),delete_cities:c.deleted,delete_troops:t.deleted,log:[`Applied a hypothetical plan (${n} change${n===1?"":"s"})`]});return true;}catch(e){toast("Not applied: "+e.message,5000);return false;}finally{saving--;}})();
+  const ok=await (async()=>{saving++;try{await api("commit",{map_id:S.map.id,cities:c.changed.map(x=>({...x,map_id:S.map.id})),troops:t.changed.map(x=>({...x,map_id:S.map.id})),people:pp.changed,delete_people:pp.deleted,delete_cities:c.deleted,delete_troops:t.deleted,log:[`Applied a hypothetical plan (${n} change${n===1?"":"s"})`]});return true;}catch(e){toast("Not applied: "+e.message,5000);return false;}finally{saving--;}})();
   if(!ok){H=plan;renderAll();return;}
   lsSet(hypoKey(),null);toast("Plan applied");await loadState();renderAll();
 };
@@ -1237,8 +1637,8 @@ $("btnForces").onclick=()=>{
     if(!cs.length&&!ts.length)return"";
     let total=0,partial=false,units={};let prod=0,store=0,prodU=false,storeU=false;
     const rank=[];
-    cs.concat(ts).forEach(x=>{const c=combat(x.stats);total+=c.total;if(c.unknown.length)partial=true;
-      UNIT_KINDS.forEach(k=>{units[k]=(units[k]||0)+c.k[k].known;});
+    cs.concat(ts).forEach(x=>{if(x.estimate!==undefined){if(x.estimate)total+=x.estimate;partial=true;return;}const c=entCombat(x);total+=c.total;if(c.unknown.length)partial=true;
+      UNIT_KINDS.forEach(k=>{units[k]=(units[k]||0)+c.counts[k];});
       if(c.rations){if(c.rations.prod!=null)prod+=c.rations.prod;else if(c.rations.prodUnknown)prodU=true;if(c.rations.store!=null)store+=c.rations.store;else if(c.rations.storeUnknown)storeU=true;}
       if(c.hasUnits&&c.total>0)rank.push({x,cp:c.total,partial:c.unknown.length>0,type:cs.includes(x)?"city":"troop"});});
     rank.sort((a,b)=>b.cp-a.cp);
@@ -1249,9 +1649,32 @@ $("btnForces").onclick=()=>{
       ${partial?'<div class="cp-warn">Some numbers are Unknown, so this total is partial.</div>':""}
       <div class="list">${rank.slice(0,12).map(r=>`<button data-t="${r.type}" data-id="${r.x.id}"><span>${r.type==="troop"?"⚔ ":""}${esc(r.x.name)}</span><span>${fmt(r.cp)}${r.partial?"+":""}</span></button>`).join("")}</div></div>`;
   }).join("");
-  openModal(`<h3>Forces${H?" (hypothetical)":""}</h3><p class="sub">Combat power in infantry-equivalents. A + means some numbers are Unknown and left out.</p>${html||'<div class="cp-note">Nothing on this map yet.</div>'}<div class="modal-foot"><button class="mini-btn" onclick="closeModal()">Close</button></div>`,true);
+  const marching=v.troops.filter(t=>t.order).map(t=>({t,arr:arrivalDate(t.order),dest:t.order.dest_city?findEnt("city",t.order.dest_city):null})).sort((a,b)=>a.arr.localeCompare(b.arr));
+  const marchHtml=marching.length?`<div class="side-card" style="--sc:var(--gold)"><h4>On the march <span>${marching.length}</span></h4><div class="list">${marching.map(m=>`<button data-t="troop" data-id="${m.t.id}"><span><span style="color:${sideColor(m.t.side_id)}">●</span> ${esc(m.t.name)} → ${esc(m.dest?m.dest.name:"open ground")}</span><span>${fmtDate(m.arr,true)} (${Math.max(0,dayDiff(curDate(),m.arr))}d)</span></button>`).join("")}</div></div>`:"";
+  openModal(`<h3>Forces${H?" (hypothetical)":""}</h3><p class="sub">Combat power in infantry-equivalents. A + means some numbers are Unknown and left out.</p>
+    <button class="mini-btn go" id="fcCompare" style="margin-bottom:10px">Compare forces…</button>
+    ${marchHtml}${html||'<div class="cp-note">Nothing on this map yet.</div>'}<div class="modal-foot"><button class="mini-btn" onclick="closeModal()">Close</button></div>`,true);
+  $("fcCompare").onclick=openCompare;
   document.querySelectorAll(".side-card .list button").forEach(b=>b.onclick=()=>{const e=findEnt(b.dataset.t,b.dataset.id);closeModal();if(e){flyTo(e);openSide(b.dataset.t,e.id);}});
 };
+
+// Side-by-side combat power of any cities and forces you pick. Shows totals and the ratio only.
+function openCompare(){
+  const v=V();const all=[...v.cities.map(c=>({t:"city",e:c})),...v.troops.map(t=>({t:"troop",e:t}))].filter(o=>o.e.estimate!==undefined?o.e.estimate:entCombat(o.e).hasUnits);
+  const cpOf=e=>e.estimate!==undefined?{n:e.estimate||0,p:true}:(c=>({n:c.total,p:c.unknown.length>0}))(entCombat(e));
+  const col=k=>`<div><div class="sec-h">${k==="a"?"Side A":"Side B"}</div><input class="inp" placeholder="Filter…" data-f="${k}" style="margin-bottom:6px"><div style="max-height:40vh;overflow:auto" id="cmp${k}">${all.map(o=>`<label class="check" data-n="${esc(o.e.name.toLowerCase())}" style="font-size:.88rem"><input type="checkbox" data-k="${k}" value="${o.t}:${o.e.id}"> <span style="color:${sideColor(o.e.side_id)}">●</span> ${o.t==="troop"?"⚔ ":""}${esc(o.e.name)} <span style="opacity:.6;margin-left:auto">${fmtK(cpOf(o.e).n)}</span></label>`).join("")}</div></div>`;
+  openModal(`<h3>Compare forces</h3><p class="sub">Tick what's on each side. This only compares combat power. How a fight goes is still your call.</p>
+    <div class="fgrid">${col("a")}${col("b")}</div><div class="cp-box" id="cmpOut" style="margin-top:12px"></div>
+    <div class="modal-foot"><button class="mini-btn" onclick="closeModal()">Close</button></div>`,true);
+  const upd=()=>{const tot={a:0,b:0},part={a:false,b:false};
+    document.querySelectorAll("#modal input[data-k]:checked").forEach(i=>{const [t,id]=i.value.split(":");const c=cpOf(findEnt(t,id));tot[i.dataset.k]+=c.n;if(c.p)part[i.dataset.k]=true;});
+    const r=tot.a&&tot.b?(tot.a>=tot.b?`Side A is ${(tot.a/tot.b).toFixed(2)}× Side B`:`Side B is ${(tot.b/tot.a).toFixed(2)}× Side A`):"Pick something on both sides";
+    $("cmpOut").innerHTML=`<div class="cp-line"><span>Side A</span><span>${fmt(tot.a)}${part.a?"+":""}</span></div><div class="cp-line"><span>Side B</span><span>${fmt(tot.b)}${part.b?"+":""}</span></div>
+      <div class="cp-h" style="margin-top:6px"><span class="t">Ratio</span><span class="n" style="font-size:1rem">${r}</span></div>${part.a||part.b?'<div class="cp-warn">A + side has Unknown numbers or rough estimates.</div>':""}`;};
+  document.querySelectorAll("#modal input[data-k]").forEach(i=>i.onchange=upd);
+  document.querySelectorAll("#modal input[data-f]").forEach(i=>i.oninput=()=>{const q=i.value.toLowerCase();document.querySelectorAll(`#cmp${i.dataset.f} label`).forEach(l=>l.style.display=l.dataset.n.includes(q)?"":"none");});
+  upd();
+}
 
 /* ============================================================
    DM: sides, maps, rules, log, export
@@ -1264,6 +1687,8 @@ $("btnSides").onclick=()=>{
         <div style="display:grid;grid-template-columns:1fr 60px auto;gap:8px;align-items:center">
           <input class="inp" data-f="name" value="${esc(s.name)}" maxlength="60"><input type="color" data-f="color" value="${s.color}" style="width:60px;height:34px;background:none;border:1px solid var(--edge);border-radius:4px">
           <button class="mini-btn danger" data-f="del">Delete</button></div>
+        <div class="fgrid" style="margin-top:8px"><div class="ffield"><label>Players see this side's forces</label><select class="inp" data-f="pf"><option value="exact"${(s.player_forces||"exact")==="exact"?" selected":""}>Exactly (with movement lines)</option><option value="estimate"${s.player_forces==="estimate"?" selected":""}>As a very rough estimate</option><option value="hidden"${s.player_forces==="hidden"?" selected":""}>Not at all</option></select></div>
+          <div class="ffield"><label>Players see this side's key figures</label><select class="inp" data-f="pp"><option value="1"${s.player_people!==false?" selected":""}>Yes</option><option value="0"${s.player_people===false?" selected":""}>No</option></select></div></div>
         <div class="sec-h" style="margin-top:8px">Default city info</div>
         ${(s.template||[]).map((r,j)=>`<div class="tpl-row"><input class="inp" data-t="${j}" data-tf="label" value="${esc(r.label)}"><select class="inp" data-t="${j}" data-tf="kind">${KINDS.map(([k,l])=>`<option value="${k}"${k===r.kind?" selected":""}>${l}</option>`).join("")}</select><button class="xbtn" data-t="${j}" data-tf="del">×</button></div>`).join("")}
         <button class="mini-btn" data-f="addrow" style="margin-top:6px">+ Row</button></div>`).join("")}
@@ -1271,6 +1696,8 @@ $("btnSides").onclick=()=>{
       <div class="modal-foot"><span class="err" id="sdErr"></span><button class="mini-btn" onclick="closeModal()">Cancel</button><button class="mini-btn go" id="sdSave">Save sides</button></div>`,true);
     document.querySelectorAll("#modal .side-card").forEach(card=>{const s=sides[+card.dataset.i];
       card.querySelector('[data-f="name"]').oninput=e=>s.name=e.target.value;
+      card.querySelector('[data-f="pf"]').onchange=e=>s.player_forces=e.target.value;
+      card.querySelector('[data-f="pp"]').onchange=e=>s.player_people=e.target.value==="1";
       card.querySelector('[data-f="color"]').oninput=e=>{s.color=e.target.value;card.style.setProperty("--sc",s.color);};
       card.querySelector('[data-f="del"]').onclick=()=>{if(confirm(`Delete ${s.name}? Its cities and forces become Unaligned.`)){s._del=true;card.style.display="none";}};
       card.querySelector('[data-f="addrow"]').onclick=()=>{s.template=s.template||[];s.template.push({label:"",kind:"other",value:null,hidden:false});draw();};
@@ -1345,6 +1772,9 @@ $("btnRules").onclick=()=>{
       <span>Speed stat that matches each map's scale</span>${num("base_speed")}
       <span>Ground units take this many times the air time (flat ground)</span>${num("ground_speed")}
       <span>Mountains slow ground units by</span>${num("mountain_mult")}
+      <span>Days added per river crossing (ground only)</span>${num("river_days")}
+      <div class="h">Supply (optional)</div>
+      <span>Rations eaten per soldier per day (leave blank to hide food tracking)</span>${num("ration_per_soldier")}
     </div>
     <div class="modal-foot"><span class="err" id="ruErr"></span><button class="mini-btn" onclick="closeModal()">Cancel</button><button class="mini-btn go" id="ruSave">Save rules</button></div>`);
   $("ruSave").onclick=async()=>{
@@ -1374,6 +1804,7 @@ function openModal(html,wide){$("modal").innerHTML=html;$("modal").classList.tog
 function closeModal(){$("modalBg").classList.remove("open");if(TOOL==="scale")renderOverlay();}
 $("modalBg").addEventListener("pointerdown",e=>{if(e.target===$("modalBg"))closeModal();});
 document.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="z"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||"")&&!$("modalBg").classList.contains("open")){e.preventDefault();undo();return;}
   if(e.key==="Escape"){if($("modalBg").classList.contains("open"))closeModal();else if($("dropMenu")){closeDropMenu();renderMarkers();}else if(TOOL!=="select")setTool("select");else closeSide();}
 });
 window.addEventListener("beforeunload",e=>{if(TERRAIN_DIRTY){e.preventDefault();e.returnValue="";}});
